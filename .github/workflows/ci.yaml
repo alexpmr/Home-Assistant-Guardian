@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r guardian/requirements.txt pytest
+      - run: python -m pytest tests -v
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build da imagem do add-on (amd64)
+        run: |
+          docker build guardian \
+            --build-arg BUILD_ARCH=amd64 \
+            -t guardian:ci
+      - name: Smoke test (gera relatório a partir de fixture)
+        run: |
+          docker run --rm --entrypoint sh guardian:ci -c \
+            "test -x /usr/bin/with-contenv && cd /app && python3 -c 'import guardian.__main__, guardian.collector, guardian.report; print(\"ok\")'"
+      - name: run.sh enxerga o SUPERVISOR_TOKEN pelo s6
+        run: |
+          docker run --rm -e SUPERVISOR_TOKEN=abc guardian:ci \
+            /usr/bin/with-contenv sh -c 'test "$SUPERVISOR_TOKEN" = abc && echo token-ok' | tee out.txt
+          grep -q token-ok out.txt

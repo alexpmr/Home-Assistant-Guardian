@@ -1,3 +1,63 @@
 # Home Assistant Guardian
 
-Add-on para o Home Assistant que documenta e audita toda a instalação.
+<img src="guardian/logo.png" alt="Guardian" width="250">
+
+Add-on para o Home Assistant que varre toda a instalação e gera uma **documentação completa e profissional**:
+sistema, integrações, áreas, dispositivos, entidades, automações, scripts, cenas, add-ons e arquivos de
+configuração YAML, com **diagnóstico de problemas** e **sugestões de melhoria**.
+
+Veja um exemplo de relatório gerado com dados fictícios em [`docs/exemplo/`](docs/exemplo/guardian-report.md).
+
+## Instalação
+
+### Pelo repositório (recomendado)
+
+[![Adicionar repositório ao Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Falexpmr%2FHome-Assistant-Guardian)
+
+Clique no botão acima ou faça à mão:
+
+1. Em **Configurações → Add-ons → Loja de add-ons**, menu ⋮ → **Repositórios**.
+2. Adicione `https://github.com/alexpmr/Home-Assistant-Guardian` e feche a janela.
+3. Instale **Guardian** (o primeiro build leva alguns minutos), inicie e abra o painel **Guardian** na barra lateral.
+
+### Atualizações
+
+Cada nova versão publicada aqui aparece no Home Assistant como atualização do add-on, igual aos add-ons oficiais
+(o HA verifica o repositório periodicamente; para forçar, use ⋮ → **Verificar atualizações** na loja).
+As novidades de cada versão estão no [CHANGELOG](guardian/CHANGELOG.md). Os relatórios ficam em `/share/guardian`
+e não são apagados ao atualizar ou reinstalar.
+
+### Como add-on local (para desenvolvimento)
+
+1. Copie a pasta `guardian/` para a pasta `addons` do HA (pelo Samba: `\\HOMEASSISTANT\addons\guardian`).
+2. Em **Loja de add-ons**, menu ⋮ → **Verificar atualizações**. O Guardian aparece em "Add-ons locais".
+3. Instale e inicie. O primeiro build leva alguns minutos.
+
+## Como funciona
+
+```
+guardian/rootfs/app/guardian/
+  collector.py    Coleta via WebSocket API (registros, estados, automações, reparos, logs)
+                  e Supervisor API (core/os/host, add-ons, backups, resolution center)
+  yaml_config.py  Lê configuration.yaml seguindo !include/!include_dir_*/packages, mascarando segredos
+  analyzer.py     Inventário + regras de diagnóstico, nota de saúde
+  report.py       Monta o documento e renderiza Markdown e HTML
+  actions.py      Correções oferecidas no painel (com confirmação para as destrutivas)
+  export.py       ZIP com os arquivos de configuração
+  logs.py         Análise dos logs do Core, Supervisor e add-ons
+  __main__.py     Agendamento, painel Ingress (porta 8099) e modo --fixture
+```
+
+Detalhes de uso, opções e privacidade em [`guardian/DOCS.md`](guardian/DOCS.md).
+
+## Desenvolvimento
+
+```bash
+pip install -r guardian/requirements.txt pytest
+python -m pytest tests -v          # teste ponta a ponta contra um HA simulado
+python tests/mock_ha.py            # HA falso em http://127.0.0.1:8765
+cd guardian/rootfs/app && SUPERVISOR_TOKEN=test-token \
+  GUARDIAN_SUPERVISOR_URL=http://127.0.0.1:8765 \
+  GUARDIAN_CONFIG_DIR=../../../tests/fixtures/config \
+  python -m guardian --options /dev/null --output /tmp/guardian --port 8099   # painel em http://127.0.0.1:8099
+```

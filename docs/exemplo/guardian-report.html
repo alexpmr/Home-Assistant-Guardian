@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guardian: documentação do HA</title><style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--muted:#5d6878;--line:#e2e6ec;--accent:#0b73d9;
+--crit:#c62828;--warn:#d97706;--sugg:#0b73d9;--info:#64748b;--code:#f1f3f6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#11151b;--card:#1a2029;--fg:#e6e9ee;
+--muted:#9aa4b2;--line:#2b3340;--accent:#4ea1ff;--crit:#ef5350;--warn:#f59e0b;--sugg:#4ea1ff;--info:#94a3b8;--code:#141920}}
+:root[data-theme=dark]{--bg:#11151b;--card:#1a2029;--fg:#e6e9ee;
+--muted:#9aa4b2;--line:#2b3340;--accent:#4ea1ff;--crit:#ef5350;--warn:#f59e0b;--sugg:#4ea1ff;--info:#94a3b8;--code:#141920}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+nav{position:sticky;top:0;height:100vh;overflow:auto;padding:24px 16px;border-right:1px solid var(--line);background:var(--card)}
+nav h1{font-size:16px;margin:0 0 4px}nav .score{font-size:13px;color:var(--muted);margin-bottom:16px}
+nav ol{padding-left:20px;margin:0}nav a{color:var(--fg);text-decoration:none;display:block;padding:3px 0;font-size:14px}nav a:hover{color:var(--accent)}
+main{padding:32px 40px;max-width:1200px}section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 24px;margin-bottom:24px}
+h2{margin-top:0;font-size:22px}h3{font-size:16px;margin:20px 0 8px}h4{margin:0;font-size:15px}
+.cover{display:flex;gap:24px;align-items:center;flex-wrap:wrap}.ring{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;
+font-size:28px;font-weight:700;background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--line) 0)}.ring span{background:var(--card);border-radius:50%;width:76px;height:76px;display:grid;place-items:center}
+.muted{color:var(--muted)}dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{color:var(--muted)}dd{margin:0}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:var(--card);font-weight:600}tbody tr:hover{background:var(--code)}
+.filter{margin:4px 0 8px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:min(320px,100%)}
+pre.code{background:var(--code);padding:12px;border-radius:8px;overflow:auto;font-size:13px;max-height:600px}code{font-family:ui-monospace,Consolas,monospace}
+.finding{border-left:4px solid var(--info);padding:10px 14px;margin:10px 0;background:var(--bg);border-radius:6px}
+.finding header{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.badge{font-size:12px;font-weight:700;text-transform:uppercase;color:#fff;background:var(--info);padding:1px 8px;border-radius:99px}
+.cat{font-size:13px;color:var(--muted)}.tip{color:var(--muted);margin:6px 0 0}
+.sev-critical{border-color:var(--crit)}.sev-critical .badge{background:var(--crit)}.sev-warning{border-color:var(--warn)}.sev-warning .badge{background:var(--warn)}
+.sev-suggestion{border-color:var(--sugg)}.sev-suggestion .badge{background:var(--sugg)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.chips button{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:99px;padding:4px 12px;cursor:pointer}
+.chips button[aria-pressed=false]{opacity:.45}
+details.block{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}details.block>summary{cursor:pointer;font-weight:600}
+.actions{margin-top:8px}.actions a,.actions button{font:inherit;font-size:13px;color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;text-decoration:none;margin-right:6px}
+@media (max-width:860px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}section{padding:16px}}
+.live-only{display:none}body.live .live-only{display:flex}
+.fixes{gap:6px;flex-wrap:wrap;margin-top:8px}.fix{font:inherit;font-size:13px;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:6px;padding:4px 10px;cursor:pointer}
+.fix.danger{border-color:var(--crit);color:var(--crit)}.fix[disabled]{opacity:.6;cursor:default}.fix.done{border-color:#2e9e5b;color:#2e9e5b}
+details.cmds{margin-top:6px;font-size:13px}details.cmds summary{cursor:pointer;color:var(--muted)}
+nav .brand{display:flex;align-items:center;gap:8px}nav .brand svg{width:34px;height:34px}
+#toast{position:fixed;bottom:16px;right:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.25);display:none;max-width:420px}
+@media print{nav,.filter,.chips,.actions,.fixes,#toast{display:none!important}.layout{display:block}section{break-inside:avoid-page;border:0}details{display:block}details>*{display:block}}
+</style><script>
+const toast=(m)=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',6000)};
+document.querySelectorAll('button.fix').forEach(b=>b.addEventListener('click',async()=>{
+ const c=b.dataset.confirm; if(c&&!window.confirm(c))return;
+ b.disabled=true;const old=b.textContent;b.textContent='⏳ '+old.slice(2);
+ try{const r=await fetch('action/'+b.dataset.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});
+  const j=await r.json(); if(j.ok){b.textContent='✓ '+old.slice(2);b.classList.add('done');toast(j.message+' Clique em "Varrer agora" para atualizar o relatório.')}
+  else{b.disabled=false;b.textContent=old;toast('Erro: '+j.message)}}catch(e){b.disabled=false;b.textContent=old;toast('Erro: '+e)}}));
+(function(){try{const p=window.parent;if(!p||p===window)return;
+const ha=p.document.querySelector('home-assistant');const dark=ha&&ha.hass&&ha.hass.themes&&ha.hass.themes.darkMode;
+const root=document.documentElement;if(typeof dark==='boolean')root.dataset.theme=dark?'dark':'light';
+const cs=p.getComputedStyle(p.document.documentElement);const map={'--bg':'--primary-background-color',
+'--card':'--card-background-color','--fg':'--primary-text-color','--muted':'--secondary-text-color',
+'--line':'--divider-color','--accent':'--primary-color','--code':'--secondary-background-color'};
+for(const k in map){const v=cs.getPropertyValue(map[k]).trim();if(v)root.style.setProperty(k,v)}}catch(e){}})();
+</script></head>
+<body class=""><div class="layout"><nav><h1 class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#18BCF2"/><stop offset="1" stop-color="#0B5FD9"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".35"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- escudo -->
+  <path d="M128 14 L222 48 V118 C222 178 182 222 128 242 C74 222 34 178 34 118 V48 Z" fill="url(#g)"/>
+  <path d="M128 14 L222 48 V118 C222 130 220 141 217 152 C170 120 90 110 37 132 C35 127 34 122 34 118 V48 Z" fill="url(#g2)"/>
+  <!-- casa -->
+  <path d="M78 130 L128 88 L178 130" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M92 122 V178 H164 V122" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- check -->
+  <path d="M109 150 L124 165 L150 137" fill="none" stroke="#7CF2C2" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<span>Guardian</span></h1><div class="score">Nota de saúde 38/100</div>
+<div class="actions"><button onclick="window.print()">Exportar PDF</button></div><ol><li><a href="#resumo">Resumo executivo</a></li><li><a href="#sistema">Sistema</a></li><li><a href="#diagnostico">Diagnóstico: problemas e recomendações</a></li><li><a href="#integracoes">Integrações (8)</a></li><li><a href="#areas">Áreas (4)</a></li><li><a href="#dispositivos">Dispositivos (7)</a></li><li><a href="#entidades">Entidades (24)</a></li><li><a href="#automacoes">Automações (4)</a></li><li><a href="#scripts">Scripts (1)</a></li><li><a href="#cenas">Cenas (1)</a></li><li><a href="#addons">Add-ons (4)</a></li><li><a href="#paineis">Painéis (2)</a></li><li><a href="#hacs">HACS (4)</a></li><li><a href="#logs">Análise de logs</a></li><li><a href="#yaml">Configuração YAML</a></li></ol></nav>
+<main><section id="resumo"><h2>1. Resumo executivo</h2><div class="cover"><div class="ring" style="--p:38"><span>38</span></div><div><h2 style="margin:0">Documentação do Home Assistant — Casa do Alex</h2><div class="muted">Gerado em 30/11/2026 12:00</div></div></div><p>Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 12:00. Ele descreve a instalação como ela está agora e lista problemas encontrados e recomendações.</p>
+<dl class="kv"><dt>Nota de saúde</dt><dd>38/100</dd><dt>Crítico</dt><dd>5</dd><dt>Alerta</dt><dd>15</dd><dt>Sugestão</dt><dd>11</dd><dt>Informação</dt><dd>4</dd></dl>
+<div class="tw"><table><thead><tr><th>Item</th><th>Quantidade</th></tr></thead><tbody><tr><td>Integrações</td><td>8</td></tr><tr><td>Dispositivos</td><td>7</td></tr><tr><td>Entidades</td><td>24</td></tr><tr><td>Áreas</td><td>4</td></tr><tr><td>Automações</td><td>4</td></tr><tr><td>Scripts</td><td>1</td></tr><tr><td>Cenas</td><td>1</td></tr><tr><td>Add-ons</td><td>4</td></tr><tr><td>Pessoas</td><td>1</td></tr></tbody></table></div>
+<h3>Pontos de atenção prioritários</h3>
+<ul><li><strong>Crítico</strong> · Automações: 1 automação(ões) referenciam entidades inexistentes</li><li><strong>Crítico</strong> · Automações: Ação (serviço) inexistente sendo chamada (1x no log)</li><li><strong>Crítico</strong> · Integrações: 1 integração(ões) com falha</li><li><strong>Crítico</strong> · Integrações: Falha ao iniciar integração tuya (1x no log)</li><li><strong>Crítico</strong> · Sistema: Falta de memória (1x no log)</li><li><strong>Alerta</strong> · Backups: Último backup há 12 dias</li><li><strong>Alerta</strong> · Backups: Backups apenas no próprio dispositivo</li><li><strong>Alerta</strong> · Banco de dados: Banco de dados não foi fechado corretamente (1x no log)</li></ul></section><section id="sistema"><h2>2. Sistema</h2><dl class="kv"><dt>Nome</dt><dd>Casa do Alex</dd><dt>Versão do Home Assistant</dt><dd>2026.11.1</dd><dt>Tipo de instalação</dt><dd>Home Assistant OS</dd><dt>Sistema operacional</dt><dd>HAOS 16.3</dd><dt>Placa / máquina</dt><dd>green</dd><dt>Supervisor</dt><dd>2026.11.2</dd><dt>Fuso horário</dt><dd>America/Sao_Paulo</dd><dt>Unidades</dt><dd>°C</dd><dt>Idioma</dt><dd>pt-BR</dd><dt>País / moeda</dt><dd>BR / BRL</dd><dt>Disco</dt><dd>24.6 GB usados de 28.0 GB</dd><dt>Componentes carregados</dt><dd>6</dd></dl>
+<h3>Pessoas</h3>
+<ul><li>Alex</li></ul>
+<h3>Arquivos principais</h3>
+<div class="tw"><table><thead><tr><th>Arquivo</th><th>Tamanho</th></tr></thead><tbody><tr><td>automations.yaml</td><td>196 B</td></tr><tr><td>configuration.yaml</td><td>767 B</td></tr><tr><td>scenes.yaml</td><td>3 B</td></tr><tr><td>scripts.yaml</td><td>3 B</td></tr><tr><td>secrets.yaml</td><td>48 B</td></tr></tbody></table></div></section><section id="diagnostico"><h2>3. Diagnóstico: problemas e recomendações</h2><div class="chips"><button data-sev="critical" aria-pressed="true">Crítico</button><button data-sev="warning" aria-pressed="true">Alerta</button><button data-sev="suggestion" aria-pressed="true">Sugestão</button><button data-sev="info" aria-pressed="true">Informação</button></div><article class="finding sev-critical" data-sev="critical"><header><span class="badge">Crítico</span><span class="cat">Automações</span><h4>1 automação(ões) referenciam entidades inexistentes</h4></header><details open><summary>1 item(ns)</summary><ul><li>Alerta porta aberta (automation.alerta_porta_aberta) → binary_sensor.porta_lavanderia</li></ul></details><p class="tip">💡 Atualize os entity_id (provavelmente renomeados ou removidos).</p></article>
+<article class="finding sev-critical" data-sev="critical"><header><span class="badge">Crítico</span><span class="cat">Automações</span><h4>Ação (serviço) inexistente sendo chamada (1x no log)</h4></header><p>Uma automação/script chama uma ação que não existe (integração removida ou nome errado).</p><details open><summary>1 item(ns)</summary><ul><li>[core] automation: Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found (1x)</li></ul></details><p class="tip">💡 Corrija o nome da ação ou reinstale a integração que a fornece.</p></article>
+<article class="finding sev-critical" data-sev="critical"><header><span class="badge">Crítico</span><span class="cat">Integrações</span><h4>1 integração(ões) com falha</h4></header><details open><summary>1 item(ns)</summary><ul><li>Tuya [tuya]: tentando novamente — Timeout ao conectar na nuvem</li></ul></details><p class="tip">💡 Verifique credenciais/rede do dispositivo ou recarregue a integração.</p><div class="fixes live-only"><button class="fix" data-action="9d50448eab57" data-confirm="">🔧 Recarregar Tuya [tuya]</button></div><details class="cmds"><summary>Como corrigir à mão (1)</summary><pre class="code"><code># Recarregar Tuya [tuya]
+Configurações &gt; Dispositivos e serviços &gt; Tuya [tuya] &gt; ⋮ &gt; Recarregar</code></pre></details></article>
+<article class="finding sev-critical" data-sev="critical"><header><span class="badge">Crítico</span><span class="cat">Integrações</span><h4>Falha ao iniciar integração tuya (1x no log)</h4></header><p>A integração não conseguiu iniciar; as entidades dela ficam indisponíveis.</p><details open><summary>1 item(ns)</summary><ul><li>[core] tuya: Error setting up entry Tuya for tuya (1x)</li></ul></details><p class="tip">💡 Abra Configurações &gt; Dispositivos e serviços e veja o erro da integração. Confira credenciais, IP do dispositivo e conectividade.</p></article>
+<article class="finding sev-critical" data-sev="critical"><header><span class="badge">Crítico</span><span class="cat">Sistema</span><h4>Falta de memória (1x no log)</h4></header><p>Um processo foi encerrado por falta de memória.</p><details open><summary>1 item(ns)</summary><ul><li>[addon:core_mosquitto] mosquitto: OOM: Out of memory while handling client (1x)</li></ul></details><p class="tip">💡 Veja quais add-ons consomem mais memória e desative os que não usa.</p></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Backups</span><h4>Último backup há 12 dias</h4></header><p class="tip">💡 Ative backups automáticos diários.</p><div class="fixes live-only"><button class="fix" data-action="7138ca0a36b3" data-confirm="">🔧 Criar backup completo agora</button></div><details class="cmds"><summary>Como corrigir à mão (1)</summary><pre class="code"><code># Criar backup completo agora
+ha backups new --name &quot;Guardian&quot;</code></pre></details></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Backups</span><h4>Backups apenas no próprio dispositivo</h4></header><p class="tip">💡 Adicione um local externo (NAS, Google Drive, Home Assistant Cloud); se o disco falhar, perde tudo.</p></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Banco de dados</span><h4>Banco de dados não foi fechado corretamente (1x no log)</h4></header><p>O HA foi desligado sem encerrar o banco (queda de energia, desligamento à força ou falta de memória).</p><details open><summary>1 item(ns)</summary><ul><li>[core] recorder: Ended unfinished session (id=41 from 2026-11-28 10:00:00) (1x)</li></ul></details><p class="tip">💡 Use sempre Reiniciar/Desligar pela interface. Considere um nobreak. Se se repetir, verifique memória e cartão SD/SSD.</p></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Baterias</span><h4>1 bateria(s) abaixo de 20%</h4></header><details open><summary>1 item(ns)</summary><ul><li>Porta cozinha bateria (sensor.porta_cozinha_bateria): 12%</li></ul></details><p class="tip">💡 Troque as baterias antes que os dispositivos fiquem offline.</p></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Dispositivos</span><h4>1 dispositivo(s) offline (todas as entidades indisponíveis)</h4></header><details open><summary>1 item(ns)</summary><ul><li>Tomada cafeteira (Tuya Smart Plug)</li></ul></details><p class="tip">💡 Verifique energia, bateria ou conectividade; remova os que não existem mais.</p></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Entidades</span><h4>2 entidade(s) indisponível(is)</h4></header><details open><summary>2 item(ns)</summary><ul><li>Tomada cafeteira (switch.tomada_cafeteira)</li><li>Tomada cafeteira potência (sensor.tomada_cafeteira_potencia)</li></ul></details></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Entidades</span><h4>1 entidade(s) órfã(s) (integração não fornece mais)</h4></header><details open><summary>1 item(ns)</summary><ul><li>Sensor chuva (sensor.antigo_sensor_chuva)</li></ul></details><p class="tip">💡 Remova-as em Configurações &gt; Entidades (status &#x27;Não fornecida&#x27;).</p><div class="fixes live-only"><button class="fix danger" data-action="4dbb9f31756e" data-confirm="Remover a entidade órfã sensor.antigo_sensor_chuva do registro?">🗑️ Remover sensor.antigo_sensor_chuva</button></div><details class="cmds"><summary>Como corrigir à mão (1)</summary><pre class="code"><code># Remover sensor.antigo_sensor_chuva
+Configurações &gt; Entidades &gt; sensor.antigo_sensor_chuva &gt; ⚙ &gt; Excluir</code></pre></details></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Integrações</span><h4>Chamada bloqueante em meu_inversor (1x no log)</h4></header><p>A integração faz operações que travam o loop principal do HA, deixando tudo mais lento.</p><details open><summary>1 item(ns)</summary><ul><li>[core] meu_inversor: Detected blocking call to open with args (&#x27;/config/x&#x27;,) inside the event loop by custom integration &#x27;meu_inversor&#x27; at custom_components/meu_inversor/sensor.py, line 40 (1x)</li></ul></details><p class="tip">💡 Atualize a integração. Se já estiver na última versão, abra uma issue no repositório dela.</p></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Logs</span><h4>1 tipo(s) de erro sem diagnóstico automático</h4></header><p>Erros que o Guardian ainda não reconhece. Veja a seção Análise de logs para os detalhes.</p><details open><summary>1 item(ns)</summary><ul><li>[core] meu_inversor: Coisa estranha que ninguém conhece: código 77 (2x)</li></ul></details></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Rede</span><h4>Falhas de conexão (tuya) (48x no log)</h4></header><p>A integração não alcança o dispositivo ou serviço na rede/internet.</p><details open><summary>1 item(ns)</summary><ul><li>[core] tuya: Error connecting to Tuya cloud: timeout (48x)</li></ul></details><p class="tip">💡 Confirme o IP do dispositivo (reserve no roteador), DNS e acesso à internet.</p></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Reparos</span><h4>[homeassistant] deprecated_yaml</h4></header><p>integration=mqtt_statestream</p><p class="tip">💡 Mais informações: https://www.home-assistant.io/integrations/mqtt_statestream</p><div class="fixes live-only"><button class="fix" data-action="b78590d21b49" data-confirm="">🔧 Ignorar reparo deprecated_yaml</button></div><details class="cmds"><summary>Como corrigir à mão (1)</summary><pre class="code"><code># Ignorar reparo deprecated_yaml
+Configurações &gt; Reparos &gt; ⋮ &gt; Ignorar</code></pre></details></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Segurança</span><h4>Tentativas de login inválidas (2x no log)</h4></header><p>Alguém (ou algum app/dispositivo com senha antiga) está tentando acessar o HA com credenciais erradas.</p><details open><summary>1 item(ns)</summary><ul><li>[core] http: Login attempt or request with invalid authentication from 203.0.113.7 (203.0.113.7). Requested URL: &#x27;/api/&#x27;. (2x)</li></ul></details><p class="tip">💡 Se o IP for desconhecido, verifique a exposição na internet. Ative &#x27;ip_ban_enabled&#x27; e &#x27;login_attempts_threshold&#x27; em http:. Se for um app seu, refaça o login nele.</p></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Segurança</span><h4>1 senha(s)/token(s) em texto puro na configuração</h4></header><details open><summary>1 item(ns)</summary><ul><li>configuration.yaml: sensor.0.password</li></ul></details><p class="tip">💡 Mova esses valores para secrets.yaml e use &#x27;!secret nome&#x27;. Eles foram ocultados neste relatório.</p></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Sistema</span><h4>Pouco espaço em disco: 3.4 GB livres de 28.0 GB</h4></header><p class="tip">💡 Remova backups antigos, reduza o histórico do recorder (purge_keep_days) ou expanda o disco.</p></article>
+<article class="finding sev-warning" data-sev="warning"><header><span class="badge">Alerta</span><span class="cat">Templates</span><h4>Erro em template (1x no log)</h4></header><p>Um template acessa algo que não existe ou retorna valor inválido.</p><details open><summary>1 item(ns)</summary><ul><li>[core] homeassistant.helpers.template: Template variable warning: &#x27;None&#x27; has no attribute &#x27;state&#x27; when rendering &#x27;{{ states.sensor.x.state }}&#x27; (1x)</li></ul></details><p class="tip">💡 Use default/has_value (ex.: states(&#x27;x&#x27;) | float(0)) e teste em Ferramentas do desenvolvedor &gt; Modelo.</p></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Add-ons</span><h4>Add-on usa opções obsoletas — 1 componente(s) (2x no log)</h4></header><p>O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de funcionar em versões futuras.</p><details open><summary>2 item(ns)</summary><ul><li>[supervisor] supervisor.apps.validate: App &#x27;Home Assistant Google Drive Backup&#x27; uses deprecated map option &#x27;config&#x27;; use &#x27;homeassistant_config&#x27; instead. (1x)</li><li>[supervisor] supervisor.apps.validate: App &#x27;Home Assistant Google Drive Backup&#x27; uses deprecated &#x27;arch&#x27; values: [&#x27;armhf&#x27;, &#x27;armv7&#x27;, &#x27;i386&#x27;] (1x)</li></ul></details><p class="tip">💡 Atualize o add-on; se não houver atualização, avise o autor.</p></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Atualizações</span><h4>1 atualização(ões) disponível(is)</h4></header><details open><summary>1 item(ns)</summary><ul><li>Home Assistant Core: 2026.11.1 → 2026.11.3</li></ul></details><p class="tip">💡 Leia as notas de versão (breaking changes) e faça backup antes de atualizar.</p><div class="fixes live-only"><button class="fix" data-action="9bbd9840a211" data-confirm="">🔧 Atualizar Home Assistant Core</button></div><details class="cmds"><summary>Como corrigir à mão (1)</summary><pre class="code"><code># Atualizar Home Assistant Core
+Ferramentas do desenvolvedor &gt; Ações:
+action: update.install
+target: {&quot;entity_id&quot;: &quot;update.home_assistant_core_update&quot;}</code></pre></details></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Automações</span><h4>1 automação(ões) nunca disparada(s)</h4></header><details open><summary>1 item(ns)</summary><ul><li>Alerta porta aberta (automation.alerta_porta_aberta)</li></ul></details><p class="tip">💡 Confira se os gatilhos estão corretos ou se a automação ainda faz sentido.</p></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Automações</span><h4>1 automação(ões) usam gatilhos de dispositivo</h4></header><details open><summary>1 item(ns)</summary><ul><li>Alerta porta aberta (automation.alerta_porta_aberta)</li></ul></details><p class="tip">💡 Gatilhos de estado (entity_id) são mais legíveis e sobrevivem à troca do dispositivo.</p></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Dispositivos</span><h4>2 dispositivo(s) sem área</h4></header><details open><summary>2 item(ns)</summary><ul><li>Tomada cafeteira</li><li>iPhone do Alex</li></ul></details><p class="tip">💡 Atribuir áreas melhora painéis, Assist e automações por área.</p></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Documentação</span><h4>3 automação(ões) sem descrição</h4></header><p class="tip">💡 Uma descrição curta explica o &#x27;porquê&#x27; da automação para o futuro você.</p></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Integrações</span><h4>1 integração(ões) desativada(s)</h4></header><details open><summary>1 item(ns)</summary><ul><li>Google Cast [cast]</li></ul></details><p class="tip">💡 Se não são mais usadas, remova-as para manter a instalação limpa.</p><div class="fixes live-only"><button class="fix danger" data-action="537dea0aeabd" data-confirm="Remover a integração &#x27;Google Cast [cast]&#x27; e todos os seus dispositivos e entidades? Não dá para desfazer.">🗑️ Remover Google Cast [cast]</button></div><details class="cmds"><summary>Como corrigir à mão (1)</summary><pre class="code"><code># Remover Google Cast [cast]
+Configurações &gt; Dispositivos e serviços &gt; Google Cast [cast] &gt; ⋮ &gt; Excluir</code></pre></details></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Integrações não usadas</span><h4>1 integração(ões) sem nenhuma entidade ou dispositivo</h4></header><details open><summary>1 item(ns)</summary><ul><li>Shelly antigo [shelly]</li></ul></details><p class="tip">💡 Provavelmente sobras de testes ou de equipamentos que não existem mais. Remova se não usa.</p><div class="fixes live-only"><button class="fix danger" data-action="1729f1c253c4" data-confirm="Remover a integração &#x27;Shelly antigo [shelly]&#x27; e todos os seus dispositivos e entidades? Não dá para desfazer.">🗑️ Remover Shelly antigo [shelly]</button></div><details class="cmds"><summary>Como corrigir à mão (1)</summary><pre class="code"><code># Remover Shelly antigo [shelly]
+Configurações &gt; Dispositivos e serviços &gt; Shelly antigo [shelly] &gt; ⋮ &gt; Excluir</code></pre></details></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Itens sem uso</span><h4>1 add-on(s) instalado(s) mas parado(s)</h4></header><details open><summary>1 item(ns)</summary><ul><li>File editor (core_configurator) — parado, início ?</li></ul></details><p class="tip">💡 Add-ons parados ocupam espaço e entram nos backups. Desinstale os que não usa.</p><div class="fixes live-only"><button class="fix danger" data-action="bf904f703baa" data-confirm="Desinstalar o add-on &#x27;File editor&#x27;? A configuração dele será apagada.">🗑️ Desinstalar File editor</button></div><details class="cmds"><summary>Como corrigir à mão (1)</summary><pre class="code"><code># Desinstalar File editor
+ha apps uninstall core_configurator</code></pre></details></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Itens sem uso</span><h4>2 item(ns) do HACS instalado(s) sem uso</h4></header><details open><summary>2 item(ns)</summary><ul><li>mini-graph-card (card do painel) 0.12.1</li><li>Localtuya (integração) 5.2.1</li></ul></details><p class="tip">💡 Itens do HACS sem uso deixam o boot mais lento e podem quebrar em atualizações.</p><div class="fixes live-only"><button class="fix danger" data-action="5ea56b4be9a8" data-confirm="Remover &#x27;mini-graph-card&#x27; do HACS? Os arquivos serão apagados (reinicie o HA depois, se for integração).">🗑️ Remover mini-graph-card do HACS</button><button class="fix danger" data-action="b7974d9e82f9" data-confirm="Remover &#x27;Localtuya&#x27; do HACS? Os arquivos serão apagados (reinicie o HA depois, se for integração).">🗑️ Remover Localtuya do HACS</button></div><details class="cmds"><summary>Como corrigir à mão (2)</summary><pre class="code"><code># Remover mini-graph-card do HACS
+HACS &gt; mini-graph-card &gt; ⋮ &gt; Remover
+
+# Remover Localtuya do HACS
+HACS &gt; Localtuya &gt; ⋮ &gt; Remover</code></pre></details></article>
+<article class="finding sev-suggestion" data-sev="suggestion"><header><span class="badge">Sugestão</span><span class="cat">Supervisor</span><h4>1 sugestão(ões) do Supervisor</h4></header><details open><summary>1 item(ns)</summary><ul><li>clear_full_backup (system)</li></ul></details><div class="fixes live-only"><button class="fix" data-action="fbbf07cb7749" data-confirm="">🔧 Aplicar clear_full_backup</button></div><details class="cmds"><summary>Como corrigir à mão (1)</summary><pre class="code"><code># Aplicar clear_full_backup
+ha resolution suggestion apply abc123</code></pre></details></article>
+<article class="finding sev-info" data-sev="info"><header><span class="badge">Informação</span><span class="cat">Automações</span><h4>1 automação(ões) desligada(s)</h4></header><details open><summary>1 item(ns)</summary><ul><li>Teste antigo (automation.teste_antigo)</li></ul></details><p class="tip">💡 Se não são mais necessárias, apague-as.</p></article>
+<article class="finding sev-info" data-sev="info"><header><span class="badge">Informação</span><span class="cat">Configuração YAML</span><h4>1 segredo(s) definido(s) e não usado(s) nos YAML</h4></header><details open><summary>1 item(ns)</summary><ul><li>old_api_key</li></ul></details><p class="tip">💡 Podem ser usados por add-ons ou ter sobrado de configurações antigas.</p></article>
+<article class="finding sev-info" data-sev="info"><header><span class="badge">Informação</span><span class="cat">Integrações</span><h4>Integrações personalizadas carregadas (1x no log)</h4></header><p>Integrações de terceiros não são testadas pelo Home Assistant.</p><details open><summary>1 item(ns)</summary><ul><li>[core] homeassistant.loader: We found a custom integration hacs which has not been tested by Home Assistant. This component might cause stability problems (1x)</li></ul></details><p class="tip">💡 Mantenha-as atualizadas e remova as que não usa.</p></article>
+<article class="finding sev-info" data-sev="info"><header><span class="badge">Informação</span><span class="cat">Integrações</span><h4>1 integração(ões) personalizada(s) (custom_components)</h4></header><details open><summary>1 item(ns)</summary><ul><li>HACS [hacs] 2.0.1</li></ul></details><p class="tip">💡 Integrações personalizadas são a causa mais comum de quebras após atualizações.</p></article></section><section id="integracoes"><h2>4. Integrações (8)</h2><div class="tw"><table><thead><tr><th>Integração</th><th>Instância</th><th>Estado</th><th>Disp.</th><th>Ent.</th><th>Comunicação</th><th>Custom</th></tr></thead><tbody><tr><td>Google Cast</td><td>Google Cast</td><td>não carregada (desativada)</td><td>0</td><td>0</td><td>local_polling</td><td></td></tr><tr><td>HACS</td><td>HACS</td><td>carregada</td><td>0</td><td>0</td><td>cloud_polling</td><td>Sim</td></tr><tr><td>Philips Hue</td><td>Hue Bridge</td><td>carregada</td><td>3</td><td>2</td><td>local_push</td><td></td></tr><tr><td>Meteorologisk institutt (Met.no)</td><td>Casa</td><td>carregada</td><td>1</td><td>1</td><td>cloud_polling</td><td></td></tr><tr><td>Mobile App</td><td>iPhone do Alex</td><td>carregada</td><td>1</td><td>2</td><td>local_push</td><td></td></tr><tr><td>shelly</td><td>Shelly antigo</td><td>carregada</td><td>0</td><td>0</td><td>—</td><td></td></tr><tr><td>Tuya</td><td>Tuya</td><td>tentando novamente</td><td>1</td><td>2</td><td>cloud_push</td><td></td></tr><tr><td>Zigbee Home Automation</td><td>Sonoff Zigbee 3.0</td><td>carregada</td><td>2</td><td>4</td><td>local_polling</td><td></td></tr></tbody></table></div>
+<h3>Pasta custom_components</h3>
+<ul><li>hacs</li></ul></section><section id="areas"><h2>5. Áreas (4)</h2><div class="tw"><table><thead><tr><th>Área</th><th>Andar</th><th>Dispositivos</th><th>Entidades</th></tr></thead><tbody><tr><td>Cozinha</td><td>Térreo</td><td>1</td><td>2</td></tr><tr><td>Quarto</td><td>Superior</td><td>1</td><td>2</td></tr><tr><td>Sala</td><td>Térreo</td><td>2</td><td>1</td></tr><tr><td>Varanda</td><td>Térreo</td><td>1</td><td>1</td></tr></tbody></table></div></section><section id="dispositivos"><h2>6. Dispositivos (7)</h2><div class="tw"><table><thead><tr><th>Dispositivo</th><th>Fabricante</th><th>Modelo</th><th>Área</th><th>Integração</th><th>Firmware</th><th>Ent.</th></tr></thead><tbody><tr><td>Sensor porta cozinha</td><td>Aqara</td><td>MCCGQ11LM</td><td>Cozinha</td><td>Sonoff Zigbee 3.0</td><td>—</td><td>2</td></tr><tr><td>Termômetro quarto</td><td>Aqara</td><td>WSDCGQ11LM</td><td>Quarto</td><td>Sonoff Zigbee 3.0</td><td>—</td><td>2</td></tr><tr><td>Hue Bridge</td><td>Signify</td><td>BSB002</td><td>Sala</td><td>Hue Bridge</td><td>1.60</td><td>0</td></tr><tr><td>Luz da sala</td><td>Signify</td><td>LCA001</td><td>Sala</td><td>Hue Bridge</td><td>1.104.2</td><td>1</td></tr><tr><td>Luz varanda</td><td>Signify</td><td>LWA001</td><td>Varanda</td><td>Hue Bridge</td><td>1.104.2</td><td>1</td></tr><tr><td>Tomada cafeteira</td><td>Tuya</td><td>Smart Plug</td><td>—</td><td>Tuya</td><td>—</td><td>2</td></tr><tr><td>iPhone do Alex</td><td>Apple</td><td>iPhone15,2</td><td>—</td><td>iPhone do Alex</td><td>18.1</td><td>2</td></tr></tbody></table></div></section><section id="entidades"><h2>7. Entidades (24)</h2><h3>Por domínio</h3>
+<div class="tw"><table><thead><tr><th>Domínio</th><th>Entidades</th></tr></thead><tbody><tr><td>sensor</td><td>7</td></tr><tr><td>automation</td><td>4</td></tr><tr><td>light</td><td>2</td></tr><tr><td>update</td><td>2</td></tr><tr><td>binary_sensor</td><td>1</td></tr><tr><td>switch</td><td>1</td></tr><tr><td>device_tracker</td><td>1</td></tr><tr><td>weather</td><td>1</td></tr><tr><td>input_boolean</td><td>1</td></tr><tr><td>person</td><td>1</td></tr><tr><td>sun</td><td>1</td></tr><tr><td>script</td><td>1</td></tr><tr><td>scene</td><td>1</td></tr></tbody></table></div>
+<h3>Lista completa</h3>
+<input class="filter" type="search" placeholder="Filtrar…" aria-label="Filtrar tabela"><div class="tw"><table><thead><tr><th>Entidade</th><th>Nome</th><th>Estado</th><th>Área</th><th>Plataforma</th></tr></thead><tbody><tr><td>automation.alerta_porta_aberta</td><td>Alerta porta aberta</td><td>on</td><td>—</td><td>automation</td></tr><tr><td>automation.cafe_da_manha</td><td>Café da manhã</td><td>on</td><td>—</td><td>automation</td></tr><tr><td>automation.luz_da_varanda_ao_anoitecer</td><td>Luz da varanda ao anoitecer</td><td>on</td><td>—</td><td>automation</td></tr><tr><td>automation.teste_antigo</td><td>Teste antigo</td><td>off</td><td>—</td><td>automation</td></tr><tr><td>binary_sensor.porta_cozinha</td><td>Porta cozinha</td><td>off</td><td>Cozinha</td><td>zha</td></tr><tr><td>device_tracker.iphone_do_alex</td><td>iPhone do Alex</td><td>home</td><td>—</td><td>mobile_app</td></tr><tr><td>input_boolean.piscina_modo_ferias</td><td>Piscina modo férias</td><td>off</td><td>—</td><td>—</td></tr><tr><td>light.luz_da_sala</td><td>Luz da sala</td><td>on</td><td>Sala</td><td>hue</td></tr><tr><td>light.varanda</td><td>Luz varanda</td><td>off</td><td>Varanda</td><td>hue</td></tr><tr><td>person.alex</td><td>Alex</td><td>home</td><td>—</td><td>—</td></tr><tr><td>scene.cinema</td><td>Cinema</td><td>unknown</td><td>—</td><td>—</td></tr><tr><td>script.boa_noite</td><td>Boa noite</td><td>off</td><td>—</td><td>script</td></tr><tr><td>sensor.antigo_sensor_chuva</td><td>Sensor chuva</td><td>unavailable</td><td>—</td><td>template</td></tr><tr><td>sensor.iphone_do_alex_bateria</td><td>iPhone do Alex bateria</td><td>64 %</td><td>—</td><td>mobile_app</td></tr><tr><td>sensor.porta_cozinha_bateria</td><td>Porta cozinha bateria</td><td>12 %</td><td>Cozinha</td><td>zha</td></tr><tr><td>sensor.quarto_bateria</td><td>Termômetro quarto bateria</td><td>87 %</td><td>Quarto</td><td>zha</td></tr><tr><td>sensor.quarto_temperatura</td><td>Temperatura quarto</td><td>23.4 °C</td><td>Quarto</td><td>zha</td></tr><tr><td>sensor.temperatura_piscina_media</td><td>Temperatura piscina média</td><td>26.0 °C</td><td>—</td><td>—</td></tr><tr><td>sensor.tomada_cafeteira_potencia</td><td>Tomada cafeteira potência</td><td>unavailable W</td><td>—</td><td>tuya</td></tr><tr><td>sun.sun</td><td>Sol</td><td>above_horizon</td><td>—</td><td>—</td></tr><tr><td>switch.tomada_cafeteira</td><td>Tomada cafeteira</td><td>unavailable</td><td>—</td><td>tuya</td></tr><tr><td>update.hacs_update</td><td>HACS update</td><td>off</td><td>—</td><td>—</td></tr><tr><td>update.home_assistant_core_update</td><td>Home Assistant Core Update</td><td>on</td><td>—</td><td>—</td></tr><tr><td>weather.casa</td><td>Casa</td><td>sunny</td><td>—</td><td>met</td></tr></tbody></table></div></section><section id="automacoes"><h2>8. Automações (4)</h2><div class="tw"><table><thead><tr><th>Automação</th><th>Estado</th><th>Modo</th><th>Último disparo</th></tr></thead><tbody><tr><td>Alerta porta aberta</td><td>on</td><td>restart</td><td>—</td></tr><tr><td>Café da manhã</td><td>on</td><td>single</td><td>29/11/2026 12:00</td></tr><tr><td>Luz da varanda ao anoitecer</td><td>on</td><td>single</td><td>29/11/2026 21:36</td></tr><tr><td>Teste antigo</td><td>off</td><td>single</td><td>14/05/2026 12:00</td></tr></tbody></table></div>
+<details class="block"><summary>Alerta porta aberta</summary><dl class="kv"><dt>Entidade</dt><dd>automation.alerta_porta_aberta</dd><dt>Estado</dt><dd>on</dd><dt>Modo</dt><dd>restart</dd><dt>Último disparo</dt><dd>—</dd></dl>
+<p><strong>Gatilhos:</strong></p>
+<ul><li>device</li><li>state binary_sensor.porta_lavanderia to=on</li></ul>
+<p><strong>Ações:</strong></p>
+<ul><li>notify.mobile_app_iphone_do_alex</li></ul></details>
+<details class="block"><summary>Café da manhã</summary><dl class="kv"><dt>Entidade</dt><dd>automation.cafe_da_manha</dd><dt>Estado</dt><dd>on</dd><dt>Modo</dt><dd>single</dd><dt>Último disparo</dt><dd>29/11/2026 12:00</dd></dl>
+<p><strong>Gatilhos:</strong></p>
+<ul><li>time at=06:30:00</li></ul>
+<p><strong>Condições:</strong></p>
+<ul><li>time</li></ul>
+<p><strong>Ações:</strong></p>
+<ul><li>switch.turn_on → switch.tomada_cafeteira</li><li>aguardar</li><li>switch.turn_off → switch.tomada_cafeteira</li></ul></details>
+<details class="block"><summary>Luz da varanda ao anoitecer</summary><p>Acende a varanda no pôr do sol</p>
+<dl class="kv"><dt>Entidade</dt><dd>automation.luz_da_varanda_ao_anoitecer</dd><dt>Estado</dt><dd>on</dd><dt>Modo</dt><dd>single</dd><dt>Último disparo</dt><dd>29/11/2026 21:36</dd></dl>
+<p><strong>Gatilhos:</strong></p>
+<ul><li>sun event=sunset offset=-00:15:00</li></ul>
+<p><strong>Ações:</strong></p>
+<ul><li>light.turn_on → light.varanda</li></ul></details>
+<details class="block"><summary>Teste antigo</summary><dl class="kv"><dt>Entidade</dt><dd>automation.teste_antigo</dd><dt>Estado</dt><dd>off</dd><dt>Modo</dt><dd>single</dd><dt>Último disparo</dt><dd>14/05/2026 12:00</dd></dl>
+<p><strong>Gatilhos:</strong></p>
+<ul><li>state sensor.antigo_sensor_chuva</li></ul>
+<p><strong>Ações:</strong></p>
+<ul><li>light.toggle → light.luz_da_sala</li></ul></details></section><section id="scripts"><h2>9. Scripts (1)</h2><div class="tw"><table><thead><tr><th>Script</th><th>Descrição</th><th>Último uso</th></tr></thead><tbody><tr><td>Boa noite</td><td>Desliga tudo para dormir</td><td>27/11/2026 12:00</td></tr></tbody></table></div></section><section id="cenas"><h2>10. Cenas (1)</h2><div class="tw"><table><thead><tr><th>Cena</th><th>Entidade</th><th>Entidades na cena</th></tr></thead><tbody><tr><td>Cinema</td><td>scene.cinema</td><td>2</td></tr></tbody></table></div></section><section id="addons"><h2>11. Add-ons (4)</h2><div class="tw"><table><thead><tr><th>Add-on</th><th>Versão</th><th>Atualização</th><th>Estado</th><th>Início automático</th><th>Atualização automática</th></tr></thead><tbody><tr><td>File editor</td><td>5.8.0</td><td>—</td><td>stopped</td><td>—</td><td>Não</td></tr><tr><td>Guardian</td><td>0.1.0</td><td>—</td><td>started</td><td>auto</td><td>Não</td></tr><tr><td>Mosquitto broker</td><td>6.4.1</td><td>—</td><td>started</td><td>auto</td><td>Sim</td></tr><tr><td>Samba share</td><td>12.3.2</td><td>12.4.0</td><td>started</td><td>auto</td><td>Não</td></tr></tbody></table></div></section><section id="paineis"><h2>12. Painéis (2)</h2><div class="tw"><table><thead><tr><th>Painel</th><th>Caminho</th><th>Modo</th><th>Abas</th><th>Cards</th></tr></thead><tbody><tr><td>Visão geral (padrão)</td><td>lovelace</td><td>storage</td><td>1</td><td>2</td></tr><tr><td>Energia</td><td>dashboard-energia</td><td>storage</td><td>1</td><td>1</td></tr></tbody></table></div></section><section id="hacs"><h2>13. HACS (4)</h2><div class="tw"><table><thead><tr><th>Item</th><th>Tipo</th><th>Versão</th></tr></thead><tbody><tr><td>HACS</td><td>Integração</td><td>2.0.1</td></tr><tr><td>button-card</td><td>Card do painel</td><td>4.1.2</td></tr><tr><td>mini-graph-card</td><td>Card do painel</td><td>0.12.1</td></tr><tr><td>Localtuya</td><td>Integração</td><td>5.2.1</td></tr></tbody></table></div></section><section id="logs"><h2>14. Análise de logs</h2><p>Linhas recentes dos logs do Core, do Supervisor e dos add-ons. Mensagens iguais (que só mudam números, IPs ou ids) são agrupadas. Os problemas reconhecidos trazem a causa provável e a correção.</p>
+<div class="tw"><table><thead><tr><th>Fonte</th><th>Linhas</th><th>Erros</th><th>Avisos</th></tr></thead><tbody><tr><td>Add-on core_mosquitto</td><td>1</td><td>1</td><td>0</td></tr><tr><td>Add-on core_samba</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Add-on local_guardian</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Home Assistant Core</td><td>62</td><td>52</td><td>9</td></tr><tr><td>Supervisor</td><td>3</td><td>0</td><td>2</td></tr></tbody></table></div>
+<h3>Mensagens recorrentes (avisos e erros)</h3>
+<div class="tw"><table><thead><tr><th>Gravidade</th><th>Fonte</th><th>Componente</th><th>Nível</th><th>Vezes</th><th>Última vez</th><th>Mensagem</th></tr></thead><tbody><tr><td>Crítico</td><td>Home Assistant Core</td><td>tuya</td><td>ERROR</td><td>1</td><td>29/11/2026 22:01</td><td>Error setting up entry Tuya for tuya</td></tr><tr><td>Crítico</td><td>Home Assistant Core</td><td>automation</td><td>ERROR</td><td>1</td><td>29/11/2026 22:04</td><td>Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found</td></tr><tr><td>Crítico</td><td>Add-on core_mosquitto</td><td>mosquitto</td><td>ERROR</td><td>1</td><td>29/11/2026 21:00</td><td>OOM: Out of memory while handling client</td></tr><tr><td>Alerta</td><td>Home Assistant Core</td><td>tuya</td><td>ERROR</td><td>48</td><td>—</td><td>Error connecting to Tuya cloud: timeout</td></tr><tr><td>Alerta</td><td>Home Assistant Core</td><td>http</td><td>WARNING</td><td>2</td><td>29/11/2026 22:03</td><td>Login attempt or request with invalid authentication from 203.0.113.7 (203.0.113.7). Requested URL: &#x27;/api/&#x27;.</td></tr><tr><td>Alerta</td><td>Home Assistant Core</td><td>meu_inversor</td><td>ERROR</td><td>2</td><td>29/11/2026 22:08</td><td>Coisa estranha que ninguém conhece: código 77</td></tr><tr><td>Alerta</td><td>Home Assistant Core</td><td>recorder</td><td>WARNING</td><td>1</td><td>29/11/2026 22:00</td><td>Ended unfinished session (id=41 from 2026-11-28 10:00:00)</td></tr><tr><td>Alerta</td><td>Home Assistant Core</td><td>homeassistant.helpers.template</td><td>WARNING</td><td>1</td><td>29/11/2026 22:05</td><td>Template variable warning: &#x27;None&#x27; has no attribute &#x27;state&#x27; when rendering &#x27;{{ states.sensor.x.state }}&#x27;</td></tr><tr><td>Alerta</td><td>Home Assistant Core</td><td>meu_inversor</td><td>WARNING</td><td>1</td><td>29/11/2026 22:06</td><td>Detected blocking call to open with args (&#x27;/config/x&#x27;,) inside the event loop by custom integration &#x27;meu_inversor&#x27; at custom_components/meu_inversor/sensor.py, </td></tr><tr><td>Sugestão</td><td>Supervisor</td><td>supervisor.apps.validate</td><td>WARNING</td><td>1</td><td>29/11/2026 22:21</td><td>App &#x27;Home Assistant Google Drive Backup&#x27; uses deprecated map option &#x27;config&#x27;; use &#x27;homeassistant_config&#x27; instead.</td></tr><tr><td>Sugestão</td><td>Supervisor</td><td>supervisor.apps.validate</td><td>WARNING</td><td>1</td><td>29/11/2026 22:21</td><td>App &#x27;Home Assistant Google Drive Backup&#x27; uses deprecated &#x27;arch&#x27; values: [&#x27;armhf&#x27;, &#x27;armv7&#x27;, &#x27;i386&#x27;]</td></tr><tr><td>Informação</td><td>Home Assistant Core</td><td>hacs</td><td>WARNING</td><td>3</td><td>—</td><td>Rate limit reached</td></tr><tr><td>Informação</td><td>Home Assistant Core</td><td>homeassistant.loader</td><td>WARNING</td><td>1</td><td>29/11/2026 22:00</td><td>We found a custom integration hacs which has not been tested by Home Assistant. This component might cause stability problems</td></tr></tbody></table></div>
+<h3>Diagnóstico dos problemas reconhecidos</h3>
+<details class="block"><summary>Crítico · Falha ao iniciar integração tuya (1x)</summary><p>A integração não conseguiu iniciar; as entidades dela ficam indisponíveis.</p>
+<p><strong>Como corrigir:</strong> Abra Configurações &gt; Dispositivos e serviços e veja o erro da integração. Confira credenciais, IP do dispositivo e conectividade.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Home Assistant Core</dd><dt>Logger</dt><dd>homeassistant.components.tuya</dd><dt>Ocorrências</dt><dd>1</dd><dt>Período</dt><dd>29/11/2026 22:01 a 29/11/2026 22:01</dd></dl>
+<pre class="code"><code>Error setting up entry Tuya for tuya
+Traceback (most recent call last):
+  File &quot;/usr/src/homeassistant/homeassistant/config_entries.py&quot;, line 600, in async_setup
+TimeoutError</code></pre></details>
+<details class="block"><summary>Crítico · Ação (serviço) inexistente sendo chamada (1x)</summary><p>Uma automação/script chama uma ação que não existe (integração removida ou nome errado).</p>
+<p><strong>Como corrigir:</strong> Corrija o nome da ação ou reinstale a integração que a fornece.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Home Assistant Core</dd><dt>Logger</dt><dd>homeassistant.components.automation.alerta_porta_aberta</dd><dt>Ocorrências</dt><dd>1</dd><dt>Período</dt><dd>29/11/2026 22:04 a 29/11/2026 22:04</dd></dl>
+<pre class="code"><code>Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found</code></pre></details>
+<details class="block"><summary>Crítico · Falta de memória (1x)</summary><p>Um processo foi encerrado por falta de memória.</p>
+<p><strong>Como corrigir:</strong> Veja quais add-ons consomem mais memória e desative os que não usa.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Add-on core_mosquitto</dd><dt>Logger</dt><dd>mosquitto</dd><dt>Ocorrências</dt><dd>1</dd><dt>Período</dt><dd>29/11/2026 21:00 a 29/11/2026 21:00</dd></dl>
+<pre class="code"><code>OOM: Out of memory while handling client</code></pre></details>
+<details class="block"><summary>Alerta · Falhas de conexão (tuya) (48x)</summary><p>A integração não alcança o dispositivo ou serviço na rede/internet.</p>
+<p><strong>Como corrigir:</strong> Confirme o IP do dispositivo (reserve no roteador), DNS e acesso à internet.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Home Assistant Core</dd><dt>Logger</dt><dd>homeassistant.components.tuya</dd><dt>Ocorrências</dt><dd>48</dd><dt>Período</dt><dd>— a —</dd></dl>
+<pre class="code"><code>Error connecting to Tuya cloud: timeout</code></pre></details>
+<details class="block"><summary>Alerta · Tentativas de login inválidas (2x)</summary><p>Alguém (ou algum app/dispositivo com senha antiga) está tentando acessar o HA com credenciais erradas.</p>
+<p><strong>Como corrigir:</strong> Se o IP for desconhecido, verifique a exposição na internet. Ative &#x27;ip_ban_enabled&#x27; e &#x27;login_attempts_threshold&#x27; em http:. Se for um app seu, refaça o login nele.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Home Assistant Core</dd><dt>Logger</dt><dd>homeassistant.components.http.ban</dd><dt>Ocorrências</dt><dd>2</dd><dt>Período</dt><dd>29/11/2026 22:02 a 29/11/2026 22:03</dd></dl>
+<pre class="code"><code>Login attempt or request with invalid authentication from 203.0.113.7 (203.0.113.7). Requested URL: &#x27;/api/&#x27;.</code></pre></details>
+<details class="block"><summary>Alerta · Banco de dados não foi fechado corretamente (1x)</summary><p>O HA foi desligado sem encerrar o banco (queda de energia, desligamento à força ou falta de memória).</p>
+<p><strong>Como corrigir:</strong> Use sempre Reiniciar/Desligar pela interface. Considere um nobreak. Se se repetir, verifique memória e cartão SD/SSD.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Home Assistant Core</dd><dt>Logger</dt><dd>homeassistant.components.recorder</dd><dt>Ocorrências</dt><dd>1</dd><dt>Período</dt><dd>29/11/2026 22:00 a 29/11/2026 22:00</dd></dl>
+<pre class="code"><code>Ended unfinished session (id=41 from 2026-11-28 10:00:00)</code></pre></details>
+<details class="block"><summary>Alerta · Erro em template (1x)</summary><p>Um template acessa algo que não existe ou retorna valor inválido.</p>
+<p><strong>Como corrigir:</strong> Use default/has_value (ex.: states(&#x27;x&#x27;) | float(0)) e teste em Ferramentas do desenvolvedor &gt; Modelo.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Home Assistant Core</dd><dt>Logger</dt><dd>homeassistant.helpers.template</dd><dt>Ocorrências</dt><dd>1</dd><dt>Período</dt><dd>29/11/2026 22:05 a 29/11/2026 22:05</dd></dl>
+<pre class="code"><code>Template variable warning: &#x27;None&#x27; has no attribute &#x27;state&#x27; when rendering &#x27;{{ states.sensor.x.state }}&#x27;</code></pre></details>
+<details class="block"><summary>Alerta · Chamada bloqueante em meu_inversor (1x)</summary><p>A integração faz operações que travam o loop principal do HA, deixando tudo mais lento.</p>
+<p><strong>Como corrigir:</strong> Atualize a integração. Se já estiver na última versão, abra uma issue no repositório dela.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Home Assistant Core</dd><dt>Logger</dt><dd>homeassistant.util.loop</dd><dt>Ocorrências</dt><dd>1</dd><dt>Período</dt><dd>29/11/2026 22:06 a 29/11/2026 22:06</dd></dl>
+<pre class="code"><code>Detected blocking call to open with args (&#x27;/config/x&#x27;,) inside the event loop by custom integration &#x27;meu_inversor&#x27; at custom_components/meu_inversor/sensor.py, line 40</code></pre></details>
+<details class="block"><summary>Sugestão · Add-on usa opções obsoletas (1x)</summary><p>O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de funcionar em versões futuras.</p>
+<p><strong>Como corrigir:</strong> Atualize o add-on; se não houver atualização, avise o autor.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Supervisor</dd><dt>Logger</dt><dd>supervisor.apps.validate</dd><dt>Ocorrências</dt><dd>1</dd><dt>Período</dt><dd>29/11/2026 22:21 a 29/11/2026 22:21</dd></dl>
+<pre class="code"><code>App &#x27;Home Assistant Google Drive Backup&#x27; uses deprecated map option &#x27;config&#x27;; use &#x27;homeassistant_config&#x27; instead.</code></pre></details>
+<details class="block"><summary>Sugestão · Add-on usa opções obsoletas (1x)</summary><p>O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de funcionar em versões futuras.</p>
+<p><strong>Como corrigir:</strong> Atualize o add-on; se não houver atualização, avise o autor.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Supervisor</dd><dt>Logger</dt><dd>supervisor.apps.validate</dd><dt>Ocorrências</dt><dd>1</dd><dt>Período</dt><dd>29/11/2026 22:21 a 29/11/2026 22:21</dd></dl>
+<pre class="code"><code>App &#x27;Home Assistant Google Drive Backup&#x27; uses deprecated &#x27;arch&#x27; values: [&#x27;armhf&#x27;, &#x27;armv7&#x27;, &#x27;i386&#x27;]</code></pre></details>
+<details class="block"><summary>Informação · Integrações personalizadas carregadas (1x)</summary><p>Integrações de terceiros não são testadas pelo Home Assistant.</p>
+<p><strong>Como corrigir:</strong> Mantenha-as atualizadas e remova as que não usa.</p>
+<dl class="kv"><dt>Fonte</dt><dd>Home Assistant Core</dd><dt>Logger</dt><dd>homeassistant.loader</dd><dt>Ocorrências</dt><dd>1</dd><dt>Período</dt><dd>29/11/2026 22:00 a 29/11/2026 22:00</dd></dl>
+<pre class="code"><code>We found a custom integration hacs which has not been tested by Home Assistant. This component might cause stability problems</code></pre></details></section><section id="yaml"><h2>15. Configuração YAML</h2><p>Configuração declarada em arquivos YAML, a partir do configuration.yaml e de todos os arquivos incluídos (!include, !include_dir_*, packages). Senhas e tokens em texto puro aparecem como «oculto pelo Guardian»; o conteúdo de secrets.yaml nunca é lido, apenas o nome das chaves.</p>
+<h3>Domínios no configuration.yaml</h3>
+<div class="tw"><table><thead><tr><th>Domínio</th><th>Origem</th></tr></thead><tbody><tr><td>default_config</td><td>habilitado (sem opções)</td></tr><tr><td>homeassistant</td><td>inline (6 chave(s))</td></tr><tr><td>http</td><td>inline (2 chave(s))</td></tr><tr><td>recorder</td><td>inline (2 chave(s))</td></tr><tr><td>logger</td><td>inline (2 chave(s))</td></tr><tr><td>automation</td><td>!include automations.yaml</td></tr><tr><td>script</td><td>!include scripts.yaml</td></tr><tr><td>scene</td><td>!include scenes.yaml</td></tr><tr><td>mqtt_statestream</td><td>inline (1 chave(s))</td></tr><tr><td>notify</td><td>inline (1 item(ns))</td></tr><tr><td>sensor</td><td>inline (1 item(ns))</td></tr></tbody></table></div>
+<h3>Bloco homeassistant:</h3>
+<pre class="code"><code>{
+  &quot;name&quot;: &quot;Casa do Alex&quot;,
+  &quot;unit_system&quot;: &quot;metric&quot;,
+  &quot;time_zone&quot;: &quot;America/Sao_Paulo&quot;,
+  &quot;latitude&quot;: &quot;«oculto pelo Guardian»&quot;,
+  &quot;longitude&quot;: &quot;«oculto pelo Guardian»&quot;
+}</code></pre>
+<h3>Packages</h3>
+<div class="tw"><table><thead><tr><th>Package</th><th>Domínios</th></tr></thead><tbody><tr><td>piscina</td><td>input_boolean, template</td></tr></tbody></table></div>
+<h3>Recorder</h3>
+<pre class="code"><code>{
+  &quot;purge_keep_days&quot;: 10,
+  &quot;exclude&quot;: {
+    &quot;domains&quot;: [
+      &quot;sun&quot;
+    ]
+  }
+}</code></pre>
+<h3>Logger</h3>
+<pre class="code"><code>{
+  &quot;default&quot;: &quot;warning&quot;,
+  &quot;logs&quot;: {
+    &quot;custom_components.hacs&quot;: &quot;info&quot;
+  }
+}</code></pre>
+<h3>HTTP</h3>
+<pre class="code"><code>{
+  &quot;use_x_forwarded_for&quot;: true,
+  &quot;trusted_proxies&quot;: [
+    &quot;172.30.33.0/24&quot;
+  ]
+}</code></pre>
+<h3>Segredos (apenas nomes)</h3>
+<p><code>telegram_chat_id</code>, <code>old_api_key</code></p>
+<h3>Mapa de arquivos</h3>
+<div class="tw"><table><thead><tr><th>Arquivo</th><th>Incluído por</th><th>Linhas</th><th>Chaves principais</th></tr></thead><tbody><tr><td>configuration.yaml</td><td>—</td><td>45</td><td>automation, default_config, homeassistant, http, logger, mqtt_statestream, notify, recorder, scene, script, sensor</td></tr><tr><td>automations.yaml</td><td>configuration.yaml</td><td>10</td><td></td></tr><tr><td>packages/piscina.yaml</td><td>configuration.yaml</td><td>9</td><td>input_boolean, template</td></tr><tr><td>scenes.yaml</td><td>configuration.yaml</td><td>2</td><td></td></tr><tr><td>scripts.yaml</td><td>configuration.yaml</td><td>2</td><td></td></tr></tbody></table></div>
+<details class="block"><summary>configuration.yaml</summary><pre class="code"><code># Configuração principal
+default_config:
+
+homeassistant:
+  name: Casa do Alex
+  unit_system: metric
+  time_zone: America/Sao_Paulo
+  latitude: «oculto pelo Guardian»
+  longitude: «oculto pelo Guardian»
+  packages: !include_dir_named packages
+
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 172.30.33.0/24
+
+recorder:
+  purge_keep_days: 10
+  exclude:
+    domains:
+      - sun
+
+logger:
+  default: warning
+  logs:
+    custom_components.hacs: info
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+mqtt_statestream:
+  base_topic: homeassistant
+
+notify:
+  - platform: telegram
+    name: alex
+    chat_id: !secret telegram_chat_id
+
+sensor:
+  - platform: rest
+    resource: http://192.168.1.50/api
+    name: Inversor
+    password: «oculto pelo Guardian»</code></pre></details>
+<details class="block"><summary>automations.yaml</summary><pre class="code"><code>- id: &#x27;1700000000001&#x27;
+  alias: Luz da varanda ao anoitecer
+  triggers:
+    - trigger: sun
+      event: sunset
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.varanda</code></pre></details>
+<details class="block"><summary>packages/piscina.yaml</summary><pre class="code"><code>input_boolean:
+  piscina_modo_ferias:
+    name: Piscina modo férias
+template:
+  - sensor:
+      - name: Temperatura piscina média
+        unit_of_measurement: &quot;°C&quot;
+        state: &quot;{{ states(&#x27;sensor.piscina_temp&#x27;) }}&quot;</code></pre></details>
+<details class="block"><summary>scenes.yaml</summary><pre class="code"><code>[]</code></pre></details>
+<details class="block"><summary>scripts.yaml</summary><pre class="code"><code>[]</code></pre></details></section><p class="muted">Gerado pelo Home Assistant Guardian.</p></main></div><div id="toast" role="status"></div><script>
+const toast=(m)=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',6000)};
+document.querySelectorAll('button.fix').forEach(b=>b.addEventListener('click',async()=>{
+ const c=b.dataset.confirm; if(c&&!window.confirm(c))return;
+ b.disabled=true;const old=b.textContent;b.textContent='⏳ '+old.slice(2);
+ try{const r=await fetch('action/'+b.dataset.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});
+  const j=await r.json(); if(j.ok){b.textContent='✓ '+old.slice(2);b.classList.add('done');toast(j.message+' Clique em "Varrer agora" para atualizar o relatório.')}
+  else{b.disabled=false;b.textContent=old;toast('Erro: '+j.message)}}catch(e){b.disabled=false;b.textContent=old;toast('Erro: '+e)}}));
+document.querySelectorAll('input.filter').forEach(inp=>{const t=inp.nextElementSibling.querySelector('tbody');
+inp.addEventListener('input',()=>{const q=inp.value.toLowerCase();t.querySelectorAll('tr').forEach(r=>{r.hidden=q&&!r.textContent.toLowerCase().includes(q)})})});
+document.querySelectorAll('.chips button').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';
+b.setAttribute('aria-pressed',on);document.querySelectorAll('.finding[data-sev='+b.dataset.sev+']').forEach(f=>f.hidden=!on)}));
+</script></body></html>

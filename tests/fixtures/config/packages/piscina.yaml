@@ -1,0 +1,8 @@
+input_boolean:
+  piscina_modo_ferias:
+    name: Piscina modo férias
+template:
+  - sensor:
+      - name: Temperatura piscina média
+        unit_of_measurement: "°C"
+        state: "{{ states('sensor.piscina_temp') }}"

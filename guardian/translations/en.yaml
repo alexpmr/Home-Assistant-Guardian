@@ -1,0 +1,29 @@
+configuration:
+  scan_on_start:
+    name: Scan on start
+    description: Run a full scan when the add-on starts.
+  scan_interval_hours:
+    name: Scan interval (hours)
+    description: Repeat the scan every N hours. 0 disables periodic scans.
+  output_dir:
+    name: Output folder
+    description: Where reports are written (Markdown, HTML and JSON).
+  unused_automation_days:
+    name: Unused automation threshold (days)
+    description: Automations not triggered for this many days are flagged.
+  battery_threshold:
+    name: Low battery threshold (%)
+  backup_max_age_days:
+    name: Maximum backup age (days)
+  include_entity_list:
+    name: Include full entity list
+  include_automation_details:
+    name: Include automation details
+  log_lines:
+    name: Log lines analyzed
+    description: How many recent lines to read from the Core, Supervisor and each add-on log.
+  zip_include_secrets:
+    name: Include secrets.yaml in ZIP
+  zip_include_storage:
+    name: Include .storage folder in ZIP
+    description: Registries, dashboards and UI integrations (contains integration credentials; logins are never included).

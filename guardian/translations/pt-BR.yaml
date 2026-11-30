@@ -1,0 +1,30 @@
+configuration:
+  scan_on_start:
+    name: Varrer ao iniciar
+    description: Executa uma varredura completa quando o add-on inicia.
+  scan_interval_hours:
+    name: Intervalo de varredura (horas)
+    description: Repete a varredura a cada N horas. 0 desativa a varredura periódica.
+  output_dir:
+    name: Pasta de saída
+    description: Onde os relatórios são gravados (Markdown, HTML e JSON).
+  unused_automation_days:
+    name: Automação sem uso (dias)
+    description: Automações não disparadas há mais dias que isso são sinalizadas.
+  battery_threshold:
+    name: Limite de bateria baixa (%)
+  backup_max_age_days:
+    name: Idade máxima do backup (dias)
+  include_entity_list:
+    name: Incluir lista completa de entidades
+  include_automation_details:
+    name: Incluir detalhes das automações
+  log_lines:
+    name: Linhas de log analisadas
+    description: Quantas linhas recentes ler do log do Core, do Supervisor e de cada add-on.
+  zip_include_secrets:
+    name: Incluir secrets.yaml no ZIP
+    description: O ZIP de configuração inclui o secrets.yaml (contém senhas).
+  zip_include_storage:
+    name: Incluir pasta .storage no ZIP
+    description: Inclui registros, painéis e integrações da interface (contém credenciais de integrações; logins nunca são incluídos).
