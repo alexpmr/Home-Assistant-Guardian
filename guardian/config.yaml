@@ -1,12 +1,11 @@
 name: Guardian
-version: "0.1.0"
+version: "0.1.1"
 slug: guardian
 description: Varre todo o Home Assistant e gera documentação completa, problemas e sugestões de melhoria.
 url: https://github.com/alexpmr/Home-Assistant-Guardian
 arch:
   - aarch64
   - amd64
-  - armv7
 init: false
 startup: application
 boot: auto

@@ -23,7 +23,7 @@ jobs:
       - name: Build da imagem do add-on (amd64)
         run: |
           docker build guardian \
-            --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base-python:3.12-alpine3.20 \
+            --build-arg BUILD_ARCH=amd64 \
             -t guardian:ci
       - name: Smoke test (gera relatório a partir de fixture)
         run: |
