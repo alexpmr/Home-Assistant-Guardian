@@ -251,6 +251,54 @@ class LogGroup:
     explanation: str = ""
     fix: str = ""
     traceback: list[str] = field(default_factory=list)
+    links: list[dict] = field(default_factory=list)
+
+
+def group_links(source: str, logger: str, component: str | None) -> list[dict]:
+    """Onde corrigir: tela da integração/add-on no HA, documentação e issues."""
+    links: list[dict] = []
+    if source.startswith("addon:"):
+        slug = source.split(":", 1)[1]
+        links.append({"label": f"Abrir add-on {slug}", "href": f"/hassio/addon/{slug}/info"})
+        links.append({"label": "Log do add-on", "href": f"/hassio/addon/{slug}/logs"})
+        return links
+    if source == "supervisor":
+        links.append({"label": "Log do Supervisor", "href": "/config/logs?provider=supervisor"})
+    if component:
+        links.append({"label": f"Abrir integração {component}", "href": f"/config/integrations/integration/{component}"})
+        if (logger or "").startswith("custom_components."):
+            links.append({"label": "Abrir HACS", "href": "/hacs/dashboard"})
+        else:
+            links.append({"label": f"Documentação de {component}",
+                          "href": f"https://www.home-assistant.io/integrations/{component}/"})
+            links.append({"label": "Procurar nas issues do HA",
+                          "href": f"https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+{component}%22"})
+    return links
+
+
+def generic_fix(source: str, logger: str, component: str | None) -> tuple[str, str]:
+    """Explicação e passos para erros que nenhum padrão conhecido reconhece."""
+    if source.startswith("addon:"):
+        slug = source.split(":", 1)[1]
+        return (f"Erro registrado pelo add-on {slug}.",
+                f"1) Abra o add-on {slug} e veja a aba Log logo antes do erro. 2) Confira as opções na aba Configuração. "
+                "3) Reinicie o add-on. 4) Se persistir, atualize-o ou procure a mensagem na documentação/issues do add-on.")
+    if (logger or "").startswith("custom_components.") and component:
+        return (f"Erro na integração personalizada '{component}' (instalada pelo HACS ou à mão, sem suporte oficial).",
+                f"1) Atualize '{component}' pelo HACS e reinicie o HA. 2) Recarregue a integração. "
+                "3) Se continuar, procure a mensagem nas issues do repositório dela (link no HACS > ⋮ > Repositório) e "
+                "abra uma issue com este trecho do log. 4) Se não usa mais, remova-a.")
+    if component:
+        return (f"Erro na integração '{component}'.",
+                f"1) Abra a integração {component} e veja se está carregada; recarregue-a. 2) Confira credenciais, IP e se o "
+                "dispositivo/serviço está ligado e acessível. 3) Leia a documentação da integração (link abaixo). "
+                "4) Se o erro continuar após atualizar o HA, procure a mensagem nas issues do Home Assistant.")
+    if source == "supervisor":
+        return ("Erro registrado pelo Supervisor.",
+                "Veja o log do Supervisor em Configurações > Sistema > Logs, confira Reparos e reinicie o Supervisor se travado.")
+    return (f"Erro registrado por '{logger}'.",
+            "Veja o contexto em Configurações > Sistema > Logs (mensagens logo antes) e procure o texto da mensagem "
+            "na documentação ou nas issues do Home Assistant.")
 
 
 def classify(entry: LogEntry) -> Pattern | None:
@@ -292,6 +340,9 @@ def analyze_logs(sources: dict[str, list[LogEntry]]) -> dict[str, Any]:
                 else:
                     g.severity = "warning" if LEVEL_RANK.get(e.level, 0) >= 3 else "info"
                     g.title = f"{'Erro' if g.severity == 'warning' else 'Aviso'} em {e.component or e.logger}"
+                    g.explanation, g.fix = generic_fix(source, e.logger, e.component)
+                w = _what(p, e) if p else None
+                g.links = group_links(source, e.logger, g.component or (w if w and re.fullmatch(r"[a-z0-9_]+", w) else None))
             g.count += e.count
             if LEVEL_RANK.get(e.level, 0) > LEVEL_RANK.get(g.level, 0):
                 g.level = e.level

@@ -172,16 +172,19 @@ def build_document(result: dict[str, Any], options: dict[str, Any] | None = None
                     [[SEVERITY_LABEL.get(g["severity"], g["severity"]), _source_label(g["source"]),
                       g["component"] or g["logger"], g["level"], g["count"], _fmt_dt(g["last_seen"] or g["first_seen"]),
                       g["example"][:160]] for g in groups[:100]])]
-            known = [g for g in groups if g["pattern"]]
-            if known:
-                lb.append(("h3", "Diagnóstico dos problemas reconhecidos"))
-                for g in known[:40]:
-                    inner: list[Block] = [("p", g["explanation"]), ("p", f"**Como corrigir:** {g['fix']}"),
-                                          ("kv", {"Fonte": _source_label(g["source"]), "Logger": g["logger"],
-                                                  "Ocorrências": g["count"],
-                                                  "Período": f"{_fmt_dt(g['first_seen'])} a {_fmt_dt(g['last_seen'])}"}),
-                                          ("code", "text", "\n".join([g["example"]] + g["traceback"]), "")]
-                    lb.append(("details", f"{SEVERITY_LABEL[g['severity']]} · {g['title']} ({g['count']}x)", inner))
+            lb.append(("h3", "O que fazer em cada problema"))
+            for g in groups[:60]:
+                inner: list[Block] = []
+                if g.get("explanation"):
+                    inner.append(("p", g["explanation"]))
+                if g.get("fix"):
+                    inner.append(("p", f"**Como corrigir:** {g['fix']}"))
+                if g.get("links"):
+                    inner.append(("links", g["links"]))
+                inner += [("kv", {"Fonte": _source_label(g["source"]), "Logger": g["logger"], "Ocorrências": g["count"],
+                                  "Período": f"{_fmt_dt(g['first_seen'])} a {_fmt_dt(g['last_seen'])}"}),
+                          ("code", "text", "\n".join([g["example"]] + g["traceback"]), "")]
+                lb.append(("details", f"{SEVERITY_LABEL[g['severity']]} · {g['title']} ({g['count']}x)", inner))
         else:
             lb.append(("p", "Nenhum aviso ou erro encontrado nos logs. 🎉"))
         sections.append(("logs", "Análise de logs", lb))
@@ -214,7 +217,8 @@ def build_document(result: dict[str, Any], options: dict[str, Any] | None = None
         sections.append(("yaml", "Configuração YAML", yb))
 
     return {"title": f"Documentação do Home Assistant — {inv['system'].get('Nome', 'Casa')}",
-            "generated_at": result["generated_at"], "score": result["score"], "sections": sections}
+            "generated_at": result["generated_at"], "score": result["score"], "sections": sections,
+            "ha_url": result.get("ha_url") or ""}
 
 
 def _source_label(src: str) -> str:
@@ -232,7 +236,14 @@ def _md_cell(v: Any) -> str:
     return str(v).replace("|", "\\|").replace("\n", " ")
 
 
-def _md_blocks(blocks: list[Block], level: int = 3) -> list[str]:
+def _md_link(link: dict, base: str) -> str:
+    href = link["href"]
+    if href.startswith("/"):
+        return f"[{link['label']}]({base}{href})" if base else f"{link['label']} (`{href}`)"
+    return f"[{link['label']}]({href})"
+
+
+def _md_blocks(blocks: list[Block], level: int = 3, base: str = "") -> list[str]:
     out: list[str] = []
     for b in blocks:
         kind = b[0]
@@ -251,6 +262,8 @@ def _md_blocks(blocks: list[Block], level: int = 3) -> list[str]:
             out += ["| " + " | ".join(_md_cell(c) for c in r) + " |" for r in rows] + [""]
         elif kind == "list":
             out += [f"- {i}" for i in b[1]] + [""]
+        elif kind == "links":
+            out += ["🔗 " + " · ".join(_md_link(l, base) for l in b[1]), ""]
         elif kind == "code":
             fence = "````" if "```" in b[2] else "```"
             out += [f"{fence}{b[1]}", b[2], fence, ""]
@@ -260,12 +273,16 @@ def _md_blocks(blocks: list[Block], level: int = 3) -> list[str]:
                 if f["detail"]:
                     out += [f["detail"], ""]
                 if f["items"]:
-                    out += [f"- {i}" for i in f["items"][:100]]
+                    il = f.get("item_links") or {}
+                    out += [f"- {i}" + (f" ({_md_link({'label': 'abrir', 'href': il[i]}, base)})" if i in il and base else "")
+                            for i in f["items"][:100]]
                     if len(f["items"]) > 100:
                         out.append(f"- … e mais {len(f['items']) - 100}")
                     out.append("")
                 if f["suggestion"]:
                     out += [f"> 💡 {f['suggestion']}", ""]
+                if f.get("links"):
+                    out += ["🔗 " + " · ".join(_md_link(l, base) for l in f["links"]), ""]
                 if f.get("actions"):
                     out += ["**Como corrigir (pelo painel do Guardian ou à mão):**", ""]
                     for a in f["actions"][:50]:
@@ -273,7 +290,7 @@ def _md_blocks(blocks: list[Block], level: int = 3) -> list[str]:
                                 ("`" + a["command"].replace(chr(10), " · ") + "`")]
                     out.append("")
         elif kind == "details":
-            out += [f"{'#' * (level + 1)} {b[1]}", ""] + _md_blocks(b[2], level + 2)
+            out += [f"{'#' * (level + 1)} {b[1]}", ""] + _md_blocks(b[2], level + 2, base)
     return out
 
 
@@ -282,7 +299,7 @@ def render_markdown(doc: dict[str, Any]) -> str:
            "## Sumário", ""]
     out += [f"{n}. [{title}](#{sid})" for n, (sid, title, _) in enumerate(doc["sections"], 1)] + [""]
     for n, (sid, title, blocks) in enumerate(doc["sections"], 1):
-        out += [f'<a id="{sid}"></a>', "", f"## {n}. {title}", ""] + _md_blocks(blocks)
+        out += [f'<a id="{sid}"></a>', "", f"## {n}. {title}", ""] + _md_blocks(blocks, base=doc.get("ha_url") or "")
     out += ["---", "_Gerado pelo Home Assistant Guardian._", ""]
     return "\n".join(out)
 
@@ -298,6 +315,17 @@ def _inline(text: str) -> str:
     t = _e(text)
     t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
     return re.sub(r"`(.+?)`", r"<code>\1</code>", t)
+
+
+def _a(link: dict, text: str | None = None) -> str:
+    href, label = link["href"], _e(text if text is not None else link["label"])
+    if href.startswith("/"):  # tela do HA: abre na janela principal (fora do iframe do Ingress)
+        return f'<a class="ha" href="{_e(href)}" data-path="{_e(href)}" target="_top">{label}</a>'
+    return f'<a href="{_e(href)}" target="_blank" rel="noopener">{label} ↗</a>'
+
+
+def _html_links(links: list[dict]) -> str:
+    return f'<div class="links">{"".join(_a(l, "↪ " + l["label"]) for l in links)}</div>' if links else ""
 
 
 def _html_blocks(blocks: list[Block]) -> str:
@@ -323,9 +351,12 @@ def _html_blocks(blocks: list[Block]) -> str:
             out.append("<ul>" + "".join(f"<li>{_inline(i)}</li>" for i in b[1]) + "</ul>")
         elif kind == "code":
             out.append(f'<pre class="code"><code>{_e(b[2])}</code></pre>')
+        elif kind == "links":
+            out.append(_html_links(b[1]))
         elif kind == "findings":
             for f in b[1]:
-                items = "".join(f"<li>{_e(i)}</li>" for i in f["items"])
+                il = f.get("item_links") or {}
+                items = "".join(f"<li>{_a({'href': il[i]}, i) if i in il else _e(i)}</li>" for i in f["items"])
                 out.append(
                     f'<article class="finding sev-{f["severity"]}" data-sev="{f["severity"]}">'
                     f'<header><span class="badge">{SEVERITY_LABEL[f["severity"]]}</span>'
@@ -334,6 +365,7 @@ def _html_blocks(blocks: list[Block]) -> str:
                     + (f'<details{" open" if len(f["items"]) <= 8 else ""}><summary>{len(f["items"])} item(ns)</summary><ul>{items}</ul></details>' if items else "")
                     + (f'<p class="tip">💡 {_e(f["suggestion"])}</p>' if f["suggestion"] else "")
                     + _html_actions(f.get("actions") or [])
+                    + _html_links(f.get("links") or [])
                     + "</article>")
         elif kind == "details":
             out.append(f"<details class=\"block\"><summary>{_e(b[1])}</summary>{_html_blocks(b[2])}</details>")
@@ -390,7 +422,9 @@ details.block{border:1px solid var(--line);border-radius:8px;padding:8px 12px;ma
 @media (max-width:860px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}section{padding:16px}}
 .live-only{display:none}body.live .live-only{display:flex}
 .fixes{gap:6px;flex-wrap:wrap;margin-top:8px}.fix{font:inherit;font-size:13px;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:6px;padding:4px 10px;cursor:pointer}
-.fix.danger{border-color:var(--crit);color:var(--crit)}.fix[disabled]{opacity:.6;cursor:default}.fix.done{border-color:#2e9e5b;color:#2e9e5b}
+.fix.danger{border-color:var(--crit);color:var(--crit)}.fix.arming{background:var(--crit);color:#fff}
+.links{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:8px;font-size:13px}.links a,li a.ha{color:var(--accent);text-decoration:none}.links a:hover,li a.ha:hover{text-decoration:underline}
+#toast a{color:var(--accent);margin-left:6px}.fix[disabled]{opacity:.6;cursor:default}.fix.done{border-color:#2e9e5b;color:#2e9e5b}
 details.cmds{margin-top:6px;font-size:13px}details.cmds summary{cursor:pointer;color:var(--muted)}
 nav .brand{display:flex;align-items:center;gap:8px}nav .brand svg{width:34px;height:34px}
 #toast{position:fixed;bottom:16px;right:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.25);display:none;max-width:420px}
@@ -399,13 +433,6 @@ nav .brand{display:flex;align-items:center;gap:8px}nav .brand svg{width:34px;hei
 
 # Segue o tema do HA: o painel Ingress roda na mesma origem do HA, então dá para ler o tema da janela pai.
 THEME_JS = """
-const toast=(m)=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',6000)};
-document.querySelectorAll('button.fix').forEach(b=>b.addEventListener('click',async()=>{
- const c=b.dataset.confirm; if(c&&!window.confirm(c))return;
- b.disabled=true;const old=b.textContent;b.textContent='⏳ '+old.slice(2);
- try{const r=await fetch('action/'+b.dataset.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});
-  const j=await r.json(); if(j.ok){b.textContent='✓ '+old.slice(2);b.classList.add('done');toast(j.message+' Clique em "Varrer agora" para atualizar o relatório.')}
-  else{b.disabled=false;b.textContent=old;toast('Erro: '+j.message)}}catch(e){b.disabled=false;b.textContent=old;toast('Erro: '+e)}}));
 (function(){try{const p=window.parent;if(!p||p===window)return;
 const ha=p.document.querySelector('home-assistant');const dark=ha&&ha.hass&&ha.hass.themes&&ha.hass.themes.darkMode;
 const root=document.documentElement;if(typeof dark==='boolean')root.dataset.theme=dark?'dark':'light';
@@ -415,14 +442,32 @@ const cs=p.getComputedStyle(p.document.documentElement);const map={'--bg':'--pri
 for(const k in map){const v=cs.getPropertyValue(map[k]).trim();if(v)root.style.setProperty(k,v)}}catch(e){}})();
 """
 
-JS = """
-const toast=(m)=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',6000)};
+# Roda no fim do <body>. Não redeclare aqui nada do THEME_JS (const duplicada quebra o script inteiro).
+JS = r"""
+const toast=(m,ms)=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms||8000)};
+const live=document.body.classList.contains('live');
+async function rescan(btn){if(btn){btn.disabled=true;btn.textContent='⏳ Processando…'}
+ toast('Processando novamente… a página recarrega sozinha quando terminar.',600000);
+ try{await fetch('scan',{method:'POST'});}catch(e){}
+ const poll=async()=>{try{const s=await (await fetch('status',{cache:'no-store'})).json();if(!s.scanning){location.reload();return}}catch(e){}setTimeout(poll,2500)};
+ setTimeout(poll,2500)}
+document.querySelectorAll('[data-rescan]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();rescan(b)}));
+// Confirmação no próprio botão (o iframe do Ingress pode bloquear diálogos do navegador)
 document.querySelectorAll('button.fix').forEach(b=>b.addEventListener('click',async()=>{
- const c=b.dataset.confirm; if(c&&!window.confirm(c))return;
- b.disabled=true;const old=b.textContent;b.textContent='⏳ '+old.slice(2);
+ if(b.disabled)return;
+ const label=b.dataset.label||b.textContent;b.dataset.label=label;const bare=label.replace(/^\S+\s/,'');
+ if(b.dataset.confirm&&!b.classList.contains('arming')){b.classList.add('arming');b.textContent='⚠️ Clique de novo para confirmar';
+  toast(b.dataset.confirm);clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('arming');b.textContent=label},6000);return}
+ clearTimeout(b._t);b.classList.remove('arming');b.disabled=true;b.textContent='⏳ '+bare;
  try{const r=await fetch('action/'+b.dataset.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});
-  const j=await r.json(); if(j.ok){b.textContent='✓ '+old.slice(2);b.classList.add('done');toast(j.message+' Clique em "Varrer agora" para atualizar o relatório.')}
-  else{b.disabled=false;b.textContent=old;toast('Erro: '+j.message)}}catch(e){b.disabled=false;b.textContent=old;toast('Erro: '+e)}}));
+  let j;try{j=await r.json()}catch(e){j={ok:false,message:'HTTP '+r.status}}
+  if(j.ok){b.textContent='✓ '+bare;b.classList.add('done');
+   const t=document.getElementById('toast');toast(j.message+' ');const a=document.createElement('a');a.href='#';a.textContent='Processar novamente';
+   a.onclick=e=>{e.preventDefault();rescan()};t.appendChild(a)}
+  else{b.disabled=false;b.textContent=label;toast('Erro: '+j.message)}}catch(e){b.disabled=false;b.textContent=label;toast('Erro: '+e)}}));
+// Links para telas do HA: no painel abrem no próprio HA; no arquivo, usam o endereço do HA (se conhecido)
+if(!live){const base=document.body.dataset.ha;document.querySelectorAll('a.ha').forEach(a=>{
+ if(base)a.href=base+a.dataset.path;else{a.removeAttribute('href');a.title='No HA: '+a.dataset.path}})}
 document.querySelectorAll('input.filter').forEach(inp=>{const t=inp.nextElementSibling.querySelector('tbody');
 inp.addEventListener('input',()=>{const q=inp.value.toLowerCase();t.querySelectorAll('tr').forEach(r=>{r.hidden=q&&!r.textContent.toLowerCase().includes(q)})})});
 document.querySelectorAll('.chips button').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';
@@ -446,6 +491,6 @@ def render_html(doc: dict[str, Any], actions_html: str = "", live: bool = False)
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Guardian: documentação do HA</title><style>{CSS}</style><script>{THEME_JS}</script></head>
-<body class="{'live' if live else ''}"><div class="layout"><nav><h1 class="brand">{LOGO_SVG or '🛡️'}<span>Guardian</span></h1><div class="score">Nota de saúde {doc['score']}/100</div>
-<div class="actions"><button onclick="window.print()">Exportar PDF</button></div><ol>{nav}</ol></nav>
+<body class="{'live' if live else ''}" data-ha="{_e(doc.get('ha_url') or '')}"><div class="layout"><nav><h1 class="brand">{LOGO_SVG or '🛡️'}<span>Guardian</span></h1><div class="score">Nota de saúde {doc['score']}/100</div>
+<div class="actions">{'<button class="live-only" data-rescan style="display:inline-block">🔄 Processar novamente</button>' if live else ''}<button onclick="window.print()">Exportar PDF</button></div><ol>{nav}</ol></nav>
 <main>{''.join(body)}<p class="muted">Gerado pelo Home Assistant Guardian.</p></main></div><div id="toast" role="status"></div><script>{JS}</script></body></html>"""

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -34,6 +35,36 @@ NOISY_DOMAINS = {"automation", "script", "scene", "zone", "person", "sun", "upda
                  "input_boolean", "input_number", "input_select", "input_text",
                  "input_datetime", "input_button", "counter", "timer", "schedule", "conversation", "tts", "stt"}
 
+ENTITY_RX = re.compile(r"\b([a-z_]+\.[a-z0-9_]+)\b")
+DOMAIN_RX = re.compile(r"\[([a-z0-9_]+)\]")
+# Tela do HA onde cada categoria de achado é resolvida (aberta a partir do painel)
+CATEGORY_PAGES = {
+    "Automações": ("Abrir Automações", "/config/automation/dashboard"),
+    "Documentação": ("Abrir Automações", "/config/automation/dashboard"),
+    "Scripts": ("Abrir Scripts", "/config/script/dashboard"),
+    "Integrações": ("Abrir Dispositivos e serviços", "/config/integrations/dashboard"),
+    "Integrações não usadas": ("Abrir Dispositivos e serviços", "/config/integrations/dashboard"),
+    "Dispositivos": ("Abrir Dispositivos", "/config/devices/dashboard"),
+    "Entidades": ("Abrir Entidades", "/config/entities"),
+    "Baterias": ("Abrir Entidades", "/config/entities"),
+    "Áreas": ("Abrir Áreas", "/config/areas/dashboard"),
+    "Backups": ("Abrir Backups", "/config/backup"),
+    "Reparos": ("Abrir Reparos", "/config/repairs"),
+    "Supervisor": ("Abrir Reparos", "/config/repairs"),
+    "Manutenção": ("Abrir Reparos", "/config/repairs"),
+    "Sistema": ("Abrir Armazenamento", "/config/storage"),
+    "Atualizações": ("Abrir Atualizações", "/config/updates"),
+    "Banco de dados": ("Abrir Configurações > Sistema", "/config/system"),
+    "Logs": ("Abrir Logs", "/config/logs"),
+    "Desempenho": ("Abrir Logs", "/config/logs"),
+    "Templates": ("Abrir Ferramentas > Modelo", "/developer-tools/template"),
+    "Segurança": ("Abrir Logs", "/config/logs"),
+    "Rede": ("Abrir Rede", "/config/network"),
+    "Add-ons": ("Abrir Add-ons", "/hassio/dashboard"),
+    "Itens sem uso": ("Abrir Add-ons", "/hassio/dashboard"),
+    "Configuração YAML": ("Abrir Ferramentas > YAML", "/developer-tools/yaml"),
+}
+
 
 @dataclass
 class Finding:
@@ -44,6 +75,8 @@ class Finding:
     suggestion: str = ""
     items: list[str] = field(default_factory=list)
     actions: list[dict] = field(default_factory=list)
+    links: list[dict] = field(default_factory=list)          # [{"label", "href"}] telas do HA ou documentação
+    item_links: dict[str, str] = field(default_factory=dict)  # texto do item -> tela do HA onde se corrige
 
 
 @dataclass
@@ -153,9 +186,10 @@ class Analyzer:
     # ------------------------------------------------------------------
     def add(self, severity: str, category: str, title: str, detail: str = "",
             suggestion: str = "", items: Iterable[str] | None = None,
-            actions: Iterable[A.Action] | None = None) -> None:
+            actions: Iterable[A.Action] | None = None, links: Iterable[dict] | None = None,
+            item_links: dict[str, str] | None = None) -> None:
         self.findings.append(Finding(severity, category, title, detail, suggestion, list(items or []),
-                                     [a.to_dict() for a in actions or []]))
+                                     [a.to_dict() for a in actions or []], list(links or []), dict(item_links or {})))
 
     def name_of(self, entity_id: str) -> str:
         st = self.states.get(entity_id)
@@ -173,6 +207,43 @@ class Analyzer:
         dev = self.devices.get(reg.get("device_id") or "")
         return dev.get("area_id") if dev else None
 
+    def entity_link(self, entity_id: str) -> str | None:
+        """Tela do HA onde a entidade é editada/corrigida."""
+        domain = entity_id.split(".")[0]
+        attrs = (self.states.get(entity_id) or {}).get("attributes", {})
+        if domain == "automation" and attrs.get("id"):
+            return f"/config/automation/edit/{attrs['id']}"
+        if domain == "script":
+            return f"/config/script/edit/{entity_id.split('.', 1)[1]}"
+        reg = self.entity_reg.get(entity_id) or {}
+        if reg.get("device_id"):
+            return f"/config/devices/device/{reg['device_id']}"
+        if reg.get("config_entry_id") and reg["config_entry_id"] in self.entries:
+            return f"/config/integrations/integration/{self.entries[reg['config_entry_id']]['domain']}"
+        return None
+
+    def _enrich_links(self, f: Finding) -> None:
+        """Todo achado ganha um caminho para a correção: links por item e, sem botão, a tela do HA."""
+        for item in f.items:
+            if item in f.item_links:
+                continue
+            href = None
+            for eid in ENTITY_RX.findall(item):
+                if eid in self.states or eid in self.entity_reg:
+                    href = self.entity_link(eid)
+                    if href:
+                        break
+            if not href:
+                m = DOMAIN_RX.search(item)
+                if m and (m.group(1) in self.manifests or any(e.get("domain") == m.group(1) for e in self.entries.values())):
+                    href = f"/config/integrations/integration/{m.group(1)}"
+            if href:
+                f.item_links[item] = href
+        if not any(l["href"].startswith("/") for l in f.links):
+            page = CATEGORY_PAGES.get(f.category)
+            if page:
+                f.links.insert(0, {"label": page[0], "href": page[1]})
+
     # ------------------------------------------------------------------
     def run(self) -> dict[str, Any]:
         for check in (self.check_collection_errors, self.check_system, self.check_resolution,
@@ -187,12 +258,16 @@ class Analyzer:
             except Exception as err:  # noqa: BLE001 - uma checagem não derruba o relatório
                 self.add("info", "Guardian", f"Checagem {check.__name__} falhou", str(err))
 
+        for f in self.findings:
+            self._enrich_links(f)
         order = {s: i for i, s in enumerate(SEVERITIES)}
         self.findings.sort(key=lambda f: (order.get(f.severity, 9), f.category))
         counts = Counter(f.severity for f in self.findings)
         penalty = sum(SEVERITY_WEIGHT[f.severity] for f in self.findings)
         return {
             "generated_at": self.now.isoformat(),
+            "ha_url": ((self.s.get("config") or {}).get("internal_url") or (self.s.get("config") or {}).get("external_url")
+                       or "").rstrip("/"),
             "score": round(100 * math.exp(-penalty / 100)),  # decai suavemente, nunca negativo
             "counts": {s: counts.get(s, 0) for s in SEVERITIES},
             "findings": [asdict(f) for f in self.findings],
@@ -280,21 +355,24 @@ class Analyzer:
             if e.get("device_id") and not e.get("disabled_by"):
                 ents_by_dev[e["device_id"]].append(e["entity_id"])
 
-        offline, no_area = [], []
+        offline, no_area, dev_links = [], [], {}
         for dev_id, dev in self.devices.items():
             if dev.get("disabled_by") or dev.get("entry_type") == "service":
                 continue
             ents = [eid for eid in ents_by_dev.get(dev_id, []) if eid.split(".")[0] not in NOISY_DOMAINS]
             if ents and all((self.states.get(eid) or {}).get("state") == "unavailable" for eid in ents):
-                offline.append(f"{self.device_name(dev)} ({dev.get('manufacturer') or '?'} {dev.get('model') or ''})".strip())
+                label = f"{self.device_name(dev)} ({dev.get('manufacturer') or '?'} {dev.get('model') or ''})".strip()
+                offline.append(label)
+                dev_links[label] = f"/config/devices/device/{dev_id}"
             if not dev.get("area_id"):
                 no_area.append(self.device_name(dev))
+                dev_links[self.device_name(dev)] = f"/config/devices/device/{dev_id}"
         if offline:
             self.add("warning", "Dispositivos", f"{len(offline)} dispositivo(s) offline (todas as entidades indisponíveis)",
-                     items=sorted(offline), suggestion="Verifique energia, bateria ou conectividade; remova os que não existem mais.")
+                     items=sorted(offline), item_links=dev_links, suggestion="Verifique energia, bateria ou conectividade; remova os que não existem mais.")
         if no_area:
             self.add("suggestion", "Dispositivos", f"{len(no_area)} dispositivo(s) sem área",
-                     items=sorted(no_area), suggestion="Atribuir áreas melhora painéis, Assist e automações por área.")
+                     items=sorted(no_area), item_links=dev_links, suggestion="Atribuir áreas melhora painéis, Assist e automações por área.")
         if self.devices and not self.areas:
             self.add("suggestion", "Áreas", "Nenhuma área criada", suggestion="Crie áreas (cômodos) e agrupe-as em andares.")
         elif self.areas and not self.floors:
@@ -318,7 +396,9 @@ class Analyzer:
                      items=sorted(unavailable))
         if orphaned:
             self.add("warning", "Entidades", f"{len(orphaned)} entidade(s) órfã(s) (integração não fornece mais)",
-                     items=sorted(orphaned), actions=orphan_actions,
+                     items=sorted(orphaned),
+                     actions=([A.remove_entities([a.payload["entity_id"] for a in orphan_actions])] if len(orphan_actions) > 1 else [])
+                     + orphan_actions,
                      suggestion="Remova-as em Configurações > Entidades (status 'Não fornecida').")
 
         # Nomes duplicados confundem o Assist e os painéis
@@ -486,14 +566,41 @@ class Analyzer:
             total = sum(g["count"] for g in gs)
             comps = sorted({g["component"] or g["logger"] for g in gs})
             title = first["title"] if len(gs) == 1 else f"{first['title'].split(' (')[0]} — {len(comps)} componente(s)"
+            items = [f"[{g['source']}] {g['component'] or g['logger']}: {g['example'][:220]} ({g['count']}x)" for g in gs[:20]]
             self.add(first["severity"], first["category"], f"{title} ({total}x no log)",
-                     detail=first["explanation"], suggestion=first["fix"],
-                     items=[f"[{g['source']}] {g['component'] or g['logger']}: {g['example'][:220]} ({g['count']}x)" for g in gs[:20]])
+                     detail=first["explanation"], suggestion=first["fix"], items=items,
+                     actions=self._log_actions(gs), links=self._log_links(gs),
+                     item_links={i: g["links"][0]["href"] for i, g in zip(items, gs) if g.get("links")})
         if unknown_errors:
+            items = [f"[{g['source']}] {g['component'] or g['logger']}: {g['example'][:200]} ({g['count']}x)"
+                     for g in unknown_errors[:20]]
             self.add("warning", "Logs", f"{len(unknown_errors)} tipo(s) de erro sem diagnóstico automático",
-                     detail="Erros que o Guardian ainda não reconhece. Veja a seção Análise de logs para os detalhes.",
-                     items=[f"[{g['source']}] {g['component'] or g['logger']}: {g['example'][:200]} ({g['count']}x)"
-                            for g in unknown_errors[:20]])
+                     detail="Erros que o Guardian ainda não reconhece pelo texto. Cada um traz o que fazer na seção "
+                            "Análise de logs, de acordo com a origem (integração, integração personalizada ou add-on).",
+                     suggestion="Comece pelos que se repetem mais: abra a integração (link em cada item), recarregue-a e, "
+                                "se o erro voltar, procure a mensagem na documentação ou nas issues do projeto.",
+                     items=items, actions=self._log_actions(unknown_errors), links=self._log_links(unknown_errors),
+                     item_links={i: g["links"][0]["href"] for i, g in zip(items, unknown_errors) if g.get("links")})
+
+    def _log_actions(self, groups: list[dict]) -> list[A.Action]:
+        """Recarregar as integrações citadas nos erros, quando estão com problema ou falhando no log."""
+        acts, seen = [], set()
+        for g in groups:
+            comp = g.get("component")
+            for e in self.entries.values():
+                if comp and e.get("domain") == comp and e["entry_id"] not in seen and not e.get("disabled_by"):
+                    seen.add(e["entry_id"])
+                    acts.append(A.reload_entry(e["entry_id"], f"{e.get('title')} [{comp}]"))
+        return acts[:15]
+
+    def _log_links(self, groups: list[dict]) -> list[dict]:
+        links, seen = [], set()
+        for g in groups:
+            for link in g.get("links") or []:
+                if link["href"] not in seen:
+                    seen.add(link["href"])
+                    links.append(link)
+        return links[:8] + [{"label": "Abrir Logs", "href": "/config/logs"}]
 
     def check_database(self) -> None:
         size = ((self.s.get("files") or {}).get("sizes") or {}).get("home-assistant_v2.db")
@@ -646,6 +753,7 @@ class Analyzer:
         if unused:
             self.add("suggestion", "Itens sem uso", f"{len(unused)} item(ns) do HACS instalado(s) sem uso",
                      items=unused, actions=acts,
+                     links=[{"label": "Abrir HACS", "href": "/hacs/dashboard"}],
                      suggestion="Itens do HACS sem uso deixam o boot mais lento e podem quebrar em atualizações.")
 
     # --- Inventário (documentação) ------------------------------------
