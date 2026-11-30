@@ -28,3 +28,6 @@ configuration:
   zip_include_storage:
     name: Incluir pasta .storage no ZIP
     description: Inclui registros, painéis e integrações da interface (contém credenciais de integrações; logins nunca são incluídos).
+  language:
+    name: Idioma
+    description: Idioma do painel e do relatório. "auto" segue o idioma do Home Assistant.

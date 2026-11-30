@@ -5,6 +5,8 @@
 
 <img src="guardian/logo.png" alt="Guardian" width="250">
 
+*🇧🇷 Português · [🇬🇧 English](#english)*
+
 Add-on para o Home Assistant que varre toda a instalação e gera uma **documentação completa e profissional**:
 sistema, integrações, áreas, dispositivos, entidades, automações, scripts, cenas, add-ons e arquivos de
 configuração YAML, com **diagnóstico de problemas** e **sugestões de melhoria**.
@@ -67,3 +69,34 @@ cd guardian/rootfs/app && SUPERVISOR_TOKEN=test-token \
   GUARDIAN_CONFIG_DIR=../../../tests/fixtures/config \
   python -m guardian --options /dev/null --output /tmp/guardian --port 8099   # painel em http://127.0.0.1:8099
 ```
+
+---
+
+## English
+
+**Home Assistant Guardian** is an add-on that scans your whole Home Assistant installation and generates complete,
+professional documentation (system, integrations, areas, devices, entities, automations, scripts, scenes, add-ons,
+dashboards, HACS and the YAML configuration) with a **diagnosis of problems** and **improvement suggestions**.
+The panel and the report follow your Home Assistant language (English or Portuguese).
+
+### Install
+
+[![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Falexpmr%2FHome-Assistant-Guardian)
+
+1. **Settings → Add-ons → Add-on store**, menu ⋮ → **Repositories**.
+2. Add `https://github.com/alexpmr/Home-Assistant-Guardian`.
+3. Install **Guardian** (the first build takes a few minutes), start it and open the **Guardian** panel in the sidebar.
+
+New versions show up as regular add-on updates. Reports are stored in `/share/guardian` and survive updates.
+
+### Highlights
+
+- Health score and prioritized findings, each with a **fix button** or a **link to the Home Assistant screen** where it is fixed.
+- Automations: exact configuration error, file, line, YAML snippet and what to do; orphaned automation entities with one-click removal.
+- Log analysis that explains what to do for every error, with links to the integration, docs and issues.
+- Unused integrations, add-ons and HACS items.
+- Export to PDF and a ZIP with your configuration files.
+- Privacy: runs locally, never reads `secrets.yaml` values, hides plain-text passwords and your home location.
+
+The install counter comes from [Home Assistant Analytics](https://analytics.home-assistant.io/) and only counts
+installations that share usage data.

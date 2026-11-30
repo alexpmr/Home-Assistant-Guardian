@@ -111,6 +111,10 @@ STATES = [
     st("automation.cafe_da_manha", "on", friendly_name="Café da manhã", id="1700000000002", last_triggered=iso(1), mode="single"),
     st("automation.alerta_porta_aberta", "on", friendly_name="Alerta porta aberta", id="1700000000003", last_triggered=None, mode="restart"),
     st("automation.teste_antigo", "off", friendly_name="Teste antigo", id="1700000000004", last_triggered=iso(200), mode="single"),
+    st("automation.portao_noturno", "unavailable", friendly_name="Portão noturno", id="1700000000009"),
+    st("automation.piscina_liga_bomba", "unavailable", friendly_name="Piscina liga bomba", id="piscina_bomba"),
+    st("automation.velha_apagada", "unavailable", friendly_name="Velha apagada", restored=True,
+       supported_features=0),
     st("script.boa_noite", "off", friendly_name="Boa noite", last_triggered=iso(3)),
     st("scene.cinema", "unknown", friendly_name="Cinema", entity_id=["light.luz_da_sala", "light.varanda"]),
     st("update.home_assistant_core_update", "on", friendly_name="Home Assistant Core Update", title="Home Assistant Core",
@@ -160,10 +164,17 @@ WS_RESULTS = {
     "repairs/list_issues": {"issues": [
         {"domain": "homeassistant", "issue_id": "deprecated_yaml_mqtt_statestream", "severity": "warning",
          "translation_key": "deprecated_yaml", "translation_placeholders": {"integration": "mqtt_statestream"},
-         "learn_more_url": "https://www.home-assistant.io/integrations/mqtt_statestream", "ignored": False, "dismissed_version": None}]},
+         "learn_more_url": "https://www.home-assistant.io/integrations/mqtt_statestream", "ignored": False, "dismissed_version": None},
+        {"domain": "automation", "issue_id": "automation.portao_noturno_validation_failed_schema", "severity": "error",
+         "translation_key": "validation_failed_schema", "ignored": False, "dismissed_version": None,
+         "translation_placeholders": {"entity_id": "automation.portao_noturno", "name": "Portão noturno",
+                                      "error": "Unknown device 'a1b2c3'", "edit": "/config/automation/edit/1700000000009"}}]},
     "system_log/list": [
         {"name": "homeassistant.components.tuya", "level": "ERROR", "message": ["Error connecting to Tuya cloud: timeout"], "count": 48},
         {"name": "custom_components.hacs", "level": "WARNING", "message": ["Rate limit reached"], "count": 3},
+        {"name": "homeassistant.components.automation", "level": "ERROR", "count": 1,
+         "message": ["Automation with alias 'Piscina liga bomba' could not be validated and has been disabled: "
+                     "extra keys not allowed @ data['triggers'][0]['plataform']. Got 'state'"]},
     ],
     "manifest/list": [
         {"domain": "hue", "name": "Philips Hue", "iot_class": "local_push", "is_built_in": True},
@@ -237,6 +248,7 @@ Traceback (most recent call last):
 TimeoutError
 2026-11-29 22:02:00.000 WARNING (MainThread) [homeassistant.components.http.ban] Login attempt or request with invalid authentication from 203.0.113.7 (203.0.113.7). Requested URL: '/api/'.
 2026-11-29 22:03:00.000 WARNING (MainThread) [homeassistant.components.http.ban] Login attempt or request with invalid authentication from 203.0.113.9 (203.0.113.9). Requested URL: '/auth/token'.
+2026-11-29 22:03:30.000 ERROR (MainThread) [homeassistant.components.automation] Platform automation does not generate unique IDs. ID 1700000000001 already exists - ignoring automation.varanda_copia
 2026-11-29 22:04:00.000 ERROR (MainThread) [homeassistant.components.automation.alerta_porta_aberta] Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found
 2026-11-29 22:05:00.000 WARNING (MainThread) [homeassistant.helpers.template] Template variable warning: 'None' has no attribute 'state' when rendering '{{ states.sensor.x.state }}'
 2026-11-29 22:06:00.000 WARNING (MainThread) [homeassistant.util.loop] Detected blocking call to open with args ('/config/x',) inside the event loop by custom integration 'meu_inversor' at custom_components/meu_inversor/sensor.py, line 40

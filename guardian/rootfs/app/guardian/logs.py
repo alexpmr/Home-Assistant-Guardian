@@ -178,6 +178,12 @@ PATTERNS: list[Pattern] = [
       "Automações", "Automação/script falhando",
       "Uma automação ou script começou mas parou com erro no meio.",
       "Abra o rastreamento (trace) da automação para ver o passo que falhou.", "ERROR"),
+    P("duplicate_id", r"Platform (?P<what>\S+) does not generate unique IDs\. ID (?P<id>\S+) already exists", "critical",
+      "Automações", "ID duplicado em {component}: uma entidade está sendo ignorada",
+      "Duas configurações (automações, sensores template etc.) usam o mesmo id/unique_id. O HA carrega a primeira e "
+      "ignora a outra a cada início.",
+      "Procure o id citado na mensagem nos seus YAML (automations.yaml, packages, configuration.yaml) e troque um deles "
+      "por um valor único. Depois recarregue a configuração.", "ERROR"),
     P("automation_invalid", r"(Invalid config for '?automation'?|Automation with alias .+? (could not be validated|failed to setup))", "critical",
       "Automações", "Automação com configuração inválida",
       "A automação não carrega e fica indisponível.", "Corrija a automação no editor; a mensagem indica o campo com problema.", "ERROR"),

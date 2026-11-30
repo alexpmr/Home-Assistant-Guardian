@@ -1,6 +1,16 @@
 input_boolean:
   piscina_modo_ferias:
     name: Piscina modo férias
+automation:
+  - id: piscina_bomba
+    alias: Piscina liga bomba
+    triggers:
+      - plataform: state
+        entity_id: input_boolean.piscina_modo_ferias
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.bomba_piscina
 template:
   - sensor:
       - name: Temperatura piscina média

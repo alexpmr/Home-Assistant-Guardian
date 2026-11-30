@@ -11,7 +11,19 @@ import json
 from datetime import datetime
 from typing import Any
 
-from .analyzer import SEVERITIES, SEVERITY_LABEL
+from .analyzer import SEVERITIES, SEVERITY_LABEL as _SEV
+from .i18n import tr
+
+
+class _SevLabels(dict):
+    def __getitem__(self, k):
+        return tr(_SEV[k])
+
+    def get(self, k, default=None):
+        return tr(_SEV[k]) if k in _SEV else default
+
+
+SEVERITY_LABEL = _SevLabels(_SEV)
 
 Block = tuple  # ("p", txt) | ("kv", dict) | ("table", headers, rows) | ("list", items)
                # ("code", lang, text, title) | ("findings", list) | ("h3", txt) | ("details", summary, [blocks])
@@ -122,7 +134,7 @@ def build_document(result: dict[str, Any], options: dict[str, Any] | None = None
                                  "Último disparo": _fmt_dt(a["last_triggered"])}))
             for label, key in (("Gatilhos", "triggers"), ("Condições", "conditions"), ("Ações", "actions")):
                 if a[key]:
-                    inner.append(("p", f"**{label}:**"))
+                    inner.append(("p", f"**{tr(label)}:**"))
                     inner.append(("list", a[key]))
             auto_blocks.append(("details", _s(a["name"]), inner))
     sections.append(("automacoes", f"Automações ({len(inv['automations'])})", auto_blocks))
@@ -178,7 +190,7 @@ def build_document(result: dict[str, Any], options: dict[str, Any] | None = None
                 if g.get("explanation"):
                     inner.append(("p", g["explanation"]))
                 if g.get("fix"):
-                    inner.append(("p", f"**Como corrigir:** {g['fix']}"))
+                    inner.append(("p", f"**{tr('Como corrigir:')}** {g['fix']}"))
                 if g.get("links"):
                     inner.append(("links", g["links"]))
                 inner += [("kv", {"Fonte": _source_label(g["source"]), "Logger": g["logger"], "Ocorrências": g["count"],
@@ -256,7 +268,7 @@ def _md_blocks(blocks: list[Block], level: int = 3, base: str = "") -> list[str]
         elif kind == "table":
             headers, rows = b[1], b[2]
             if not rows:
-                out += ["_Nenhum item._", ""]
+                out += [f"_{tr('Nenhum item.')}_", ""]
                 continue
             out += ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
             out += ["| " + " | ".join(_md_cell(c) for c in r) + " |" for r in rows] + [""]
@@ -274,8 +286,19 @@ def _md_blocks(blocks: list[Block], level: int = 3, base: str = "") -> list[str]
                     out += [f["detail"], ""]
                 if f["items"]:
                     il = f.get("item_links") or {}
-                    out += [f"- {i}" + (f" ({_md_link({'label': 'abrir', 'href': il[i]}, base)})" if i in il and base else "")
-                            for i in f["items"][:100]]
+                    idt = f.get("item_details") or {}
+                    for i in f["items"][:100]:
+                        out.append(f"- {i}" + (f" ({_md_link({'label': tr('abrir'), 'href': il[i]}, base)})" if i in il and base else ""))
+                        d = idt.get(i)
+                        if d:
+                            if d.get("error"):
+                                out.append(f"  - **{tr('Erro:')}** `{d['error'].replace(chr(10), ' ')[:400]}`")
+                            if d.get("what"):
+                                out.append(f"  - {d['what']}")
+                            if d.get("fix"):
+                                out.append(f"  - **{tr('O que fazer:')}** {d['fix']}")
+                            if d.get("file"):
+                                out.append(f"  - {tr('Arquivo:')} `{d['file']}`, {tr('linha')} {d.get('line') or '?'}")
                     if len(f["items"]) > 100:
                         out.append(f"- … e mais {len(f['items']) - 100}")
                     out.append("")
@@ -284,7 +307,7 @@ def _md_blocks(blocks: list[Block], level: int = 3, base: str = "") -> list[str]
                 if f.get("links"):
                     out += ["🔗 " + " · ".join(_md_link(l, base) for l in f["links"]), ""]
                 if f.get("actions"):
-                    out += ["**Como corrigir (pelo painel do Guardian ou à mão):**", ""]
+                    out += [f"**{tr('Como corrigir (pelo painel do Guardian ou à mão):')}**", ""]
                     for a in f["actions"][:50]:
                         out += [f"- {a['label']}{' ⚠️' if a['destructive'] else ''}: " +
                                 ("`" + a["command"].replace(chr(10), " · ") + "`")]
@@ -295,12 +318,12 @@ def _md_blocks(blocks: list[Block], level: int = 3, base: str = "") -> list[str]
 
 
 def render_markdown(doc: dict[str, Any]) -> str:
-    out = [f"# {doc['title']}", "", f"_Gerado em {_fmt_dt(doc['generated_at'])} · Nota de saúde: **{doc['score']}/100**_", "",
-           "## Sumário", ""]
+    out = [f"# {doc['title']}", "", f"_{tr('Gerado em')} {_fmt_dt(doc['generated_at'])} · {tr('Nota de saúde')}: **{doc['score']}/100**_", "",
+           f"## {tr('Sumário')}", ""]
     out += [f"{n}. [{title}](#{sid})" for n, (sid, title, _) in enumerate(doc["sections"], 1)] + [""]
     for n, (sid, title, blocks) in enumerate(doc["sections"], 1):
         out += [f'<a id="{sid}"></a>', "", f"## {n}. {title}", ""] + _md_blocks(blocks, base=doc.get("ha_url") or "")
-    out += ["---", "_Gerado pelo Home Assistant Guardian._", ""]
+    out += ["---", f"_{tr('Gerado pelo Home Assistant Guardian.')}_", ""]
     return "\n".join(out)
 
 
@@ -324,6 +347,23 @@ def _a(link: dict, text: str | None = None) -> str:
     return f'<a href="{_e(href)}" target="_blank" rel="noopener">{label} ↗</a>'
 
 
+def _html_item_detail(d: dict | None) -> str:
+    if not d:
+        return ""
+    parts = []
+    if d.get("error"):
+        parts.append(f'<p><strong>{tr("Erro:")}</strong> <code>{_e(d["error"])}</code></p>')
+    if d.get("what"):
+        parts.append(f"<p>{_e(d['what'])}</p>")
+    if d.get("fix"):
+        parts.append(f"<p><strong>{tr('O que fazer:')}</strong> {_e(d['fix'])}</p>")
+    if d.get("file"):
+        parts.append(f'<p class="muted">{tr("Arquivo:")} <code>{_e(d["file"])}</code>, {tr("linha")} {_e(d.get("line") or "?")}</p>')
+    if d.get("snippet"):
+        parts.append(f'<pre class="code"><code>{_e(d["snippet"])}</code></pre>')
+    return f'<details class="idet"><summary>{tr("erro e como corrigir")}</summary>{"".join(parts)}</details>'
+
+
 def _html_links(links: list[dict]) -> str:
     return f'<div class="links">{"".join(_a(l, "↪ " + l["label"]) for l in links)}</div>' if links else ""
 
@@ -341,9 +381,9 @@ def _html_blocks(blocks: list[Block]) -> str:
         elif kind == "table":
             headers, rows = b[1], b[2]
             if not rows:
-                out.append('<p class="muted">Nenhum item.</p>')
+                out.append(f'<p class="muted">{tr("Nenhum item.")}</p>')
                 continue
-            filt = '<input class="filter" type="search" placeholder="Filtrar…" aria-label="Filtrar tabela">' if len(rows) > 15 else ""
+            filt = f'<input class="filter" type="search" placeholder="{tr("Filtrar…")}" aria-label="{tr("Filtrar tabela")}">' if len(rows) > 15 else ""
             out.append(f'{filt}<div class="tw"><table><thead><tr>' + "".join(f"<th>{_e(h)}</th>" for h in headers)
                        + "</tr></thead><tbody>" + "".join("<tr>" + "".join(f"<td>{_e(c)}</td>" for c in r) + "</tr>" for r in rows)
                        + "</tbody></table></div>")
@@ -355,14 +395,15 @@ def _html_blocks(blocks: list[Block]) -> str:
             out.append(_html_links(b[1]))
         elif kind == "findings":
             for f in b[1]:
-                il = f.get("item_links") or {}
-                items = "".join(f"<li>{_a({'href': il[i]}, i) if i in il else _e(i)}</li>" for i in f["items"])
+                il, idt = f.get("item_links") or {}, f.get("item_details") or {}
+                items = "".join(f"<li>{_a({'href': il[i]}, i) if i in il else _e(i)}{_html_item_detail(idt.get(i))}</li>"
+                                for i in f["items"])
                 out.append(
                     f'<article class="finding sev-{f["severity"]}" data-sev="{f["severity"]}">'
                     f'<header><span class="badge">{SEVERITY_LABEL[f["severity"]]}</span>'
                     f'<span class="cat">{_e(f["category"])}</span><h4>{_e(f["title"])}</h4></header>'
                     + (f"<p>{_e(f['detail'])}</p>" if f["detail"] else "")
-                    + (f'<details{" open" if len(f["items"]) <= 8 else ""}><summary>{len(f["items"])} item(ns)</summary><ul>{items}</ul></details>' if items else "")
+                    + (f'<details{" open" if len(f["items"]) <= 8 else ""}><summary>{tr(f"{len(f['items'])} item(ns)")}</summary><ul>{items}</ul></details>' if items else "")
                     + (f'<p class="tip">💡 {_e(f["suggestion"])}</p>' if f["suggestion"] else "")
                     + _html_actions(f.get("actions") or [])
                     + _html_links(f.get("links") or [])
@@ -381,7 +422,7 @@ def _html_actions(actions: list[dict]) -> str:
         for a in actions)
     cmds = "\n\n".join(f"# {a['label']}\n{a['command']}" for a in actions)
     return (f'<div class="fixes live-only">{buttons}</div>'
-            f'<details class="cmds"><summary>Como corrigir à mão ({len(actions)})</summary>'
+            f'<details class="cmds"><summary>{tr('Como corrigir à mão')} ({len(actions)})</summary>'
             f'<pre class="code"><code>{_e(cmds)}</code></pre></details>')
 
 
@@ -425,6 +466,7 @@ details.block{border:1px solid var(--line);border-radius:8px;padding:8px 12px;ma
 .fix.danger{border-color:var(--crit);color:var(--crit)}.fix.arming{background:var(--crit);color:#fff}
 .links{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:8px;font-size:13px}.links a,li a.ha{color:var(--accent);text-decoration:none}.links a:hover,li a.ha:hover{text-decoration:underline}
 #toast a{color:var(--accent);margin-left:6px}.fix[disabled]{opacity:.6;cursor:default}.fix.done{border-color:#2e9e5b;color:#2e9e5b}
+details.idet{margin:2px 0 8px;font-size:13px}details.idet>summary{cursor:pointer;color:var(--muted)}details.idet p{margin:4px 0}
 details.cmds{margin-top:6px;font-size:13px}details.cmds summary{cursor:pointer;color:var(--muted)}
 nav .brand{display:flex;align-items:center;gap:8px}nav .brand svg{width:34px;height:34px}
 #toast{position:fixed;bottom:16px;right:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.25);display:none;max-width:420px}
@@ -475,6 +517,17 @@ b.setAttribute('aria-pressed',on);document.querySelectorAll('.finding[data-sev='
 """
 
 
+JS_PHRASES = ("Clique de novo para confirmar", "Processando novamente… a página recarrega sozinha quando terminar.",
+              "Processando…", "Processar novamente", "No HA: ", "Erro: ")
+
+
+def _js() -> str:
+    js = JS
+    for ph in JS_PHRASES:
+        js = js.replace(ph, tr(ph) if ph != "Erro: " else tr("Erro:") + " ")
+    return js
+
+
 def render_html(doc: dict[str, Any], actions_html: str = "", live: bool = False) -> str:
     nav = "".join(f'<li><a href="#{sid}">{_e(title)}</a></li>' for sid, title, _ in doc["sections"])
     body = []
@@ -485,12 +538,12 @@ def render_html(doc: dict[str, Any], actions_html: str = "", live: bool = False)
                 f'<button data-sev="{s}" aria-pressed="true">{SEVERITY_LABEL[s]}</button>' for s in SEVERITIES) + "</div>"
         if sid == "resumo":
             extra = (f'<div class="cover"><div class="ring" style="--p:{doc["score"]}"><span>{doc["score"]}</span></div>'
-                     f'<div><h2 style="margin:0">{_e(doc["title"])}</h2><div class="muted">Gerado em {_fmt_dt(doc["generated_at"])}</div>'
+                     f'<div><h2 style="margin:0">{_e(doc["title"])}</h2><div class="muted">{tr("Gerado em")} {_fmt_dt(doc["generated_at"])}</div>'
                      f'{actions_html}</div></div>')
         body.append(f'<section id="{sid}"><h2>{n}. {_e(title)}</h2>{extra}{_html_blocks(blocks)}</section>')
     return f"""<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Guardian: documentação do HA</title><style>{CSS}</style><script>{THEME_JS}</script></head>
-<body class="{'live' if live else ''}" data-ha="{_e(doc.get('ha_url') or '')}"><div class="layout"><nav><h1 class="brand">{LOGO_SVG or '🛡️'}<span>Guardian</span></h1><div class="score">Nota de saúde {doc['score']}/100</div>
-<div class="actions">{'<button class="live-only" data-rescan style="display:inline-block">🔄 Processar novamente</button>' if live else ''}<button onclick="window.print()">Exportar PDF</button></div><ol>{nav}</ol></nav>
-<main>{''.join(body)}<p class="muted">Gerado pelo Home Assistant Guardian.</p></main></div><div id="toast" role="status"></div><script>{JS}</script></body></html>"""
+<html lang="{doc.get('lang') or 'pt-BR'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{tr('Guardian: documentação do HA')}</title><style>{CSS}</style><script>{THEME_JS}</script></head>
+<body class="{'live' if live else ''}" data-ha="{_e(doc.get('ha_url') or '')}"><div class="layout"><nav><h1 class="brand">{LOGO_SVG or '🛡️'}<span>Guardian</span></h1><div class="score">{tr('Nota de saúde')} {doc['score']}/100</div>
+<div class="actions">{('<button class="live-only" data-rescan style="display:inline-block">🔄 ' + tr('Processar novamente') + '</button>') if live else ''}<button onclick="window.print()">{tr('Exportar PDF')}</button></div><ol>{nav}</ol></nav>
+<main>{''.join(body)}<p class="muted">{tr('Gerado pelo Home Assistant Guardian.')}</p></main></div><div id="toast" role="status"></div><script>{_js()}</script></body></html>"""

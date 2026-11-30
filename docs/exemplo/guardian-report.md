@@ -1,6 +1,6 @@
 # Documentação do Home Assistant — Casa do Alex
 
-_Gerado em 30/11/2026 16:03 · Nota de saúde: **38/100**_
+_Gerado em 30/11/2026 16:44 · Nota de saúde: **25/100**_
 
 ## Sumário
 
@@ -10,8 +10,8 @@ _Gerado em 30/11/2026 16:03 · Nota de saúde: **38/100**_
 4. [Integrações (8)](#integracoes)
 5. [Áreas (4)](#areas)
 6. [Dispositivos (7)](#dispositivos)
-7. [Entidades (24)](#entidades)
-8. [Automações (4)](#automacoes)
+7. [Entidades (27)](#entidades)
+8. [Automações (7)](#automacoes)
 9. [Scripts (1)](#scripts)
 10. [Cenas (1)](#cenas)
 11. [Add-ons (4)](#addons)
@@ -24,23 +24,23 @@ _Gerado em 30/11/2026 16:03 · Nota de saúde: **38/100**_
 
 ## 1. Resumo executivo
 
-Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 16:03. Ele descreve a instalação como ela está agora e lista problemas encontrados e recomendações.
+Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 16:44. Ele descreve a instalação como ela está agora e lista problemas encontrados e recomendações.
 
 | Campo | Valor |
 |---|---|
-| Nota de saúde | 38/100 |
-| Crítico | 5 |
-| Alerta | 15 |
-| Sugestão | 11 |
+| Nota de saúde | 25/100 |
+| Crítico | 10 |
+| Alerta | 16 |
+| Sugestão | 12 |
 | Informação | 4 |
 
 | Item | Quantidade |
 |---|---|
 | Integrações | 8 |
 | Dispositivos | 7 |
-| Entidades | 24 |
+| Entidades | 27 |
 | Áreas | 4 |
-| Automações | 4 |
+| Automações | 7 |
 | Scripts | 1 |
 | Cenas | 1 |
 | Add-ons | 4 |
@@ -48,14 +48,14 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 16:0
 
 ### Pontos de atenção prioritários
 
+- **Crítico** · Automações: 2 automação(ões) com erro de configuração
+- **Crítico** · Automações: 1 id(s) de automação duplicado(s): automações ignoradas
 - **Crítico** · Automações: 1 automação(ões) referenciam entidades inexistentes
+- **Crítico** · Automações: ID duplicado em automation: uma entidade está sendo ignorada (1x no log)
 - **Crítico** · Automações: Ação (serviço) inexistente sendo chamada (1x no log)
+- **Crítico** · Automações: Automação com configuração inválida (1x no log)
 - **Crítico** · Integrações: 1 integração(ões) com falha
 - **Crítico** · Integrações: Falha ao iniciar integração tuya (1x no log)
-- **Crítico** · Sistema: Falta de memória (1x no log)
-- **Alerta** · Backups: Último backup há 12 dias
-- **Alerta** · Backups: Backups apenas no próprio dispositivo
-- **Alerta** · Banco de dados: Banco de dados não foi fechado corretamente (1x no log)
 
 <a id="sistema"></a>
 
@@ -84,7 +84,7 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 16:0
 
 | Arquivo | Tamanho |
 |---|---|
-| automations.yaml | 196 B |
+| automations.yaml | 536 B |
 | configuration.yaml | 767 B |
 | scenes.yaml | 3 B |
 | scripts.yaml | 3 B |
@@ -94,6 +94,34 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 16:0
 
 ## 3. Diagnóstico: problemas e recomendações
 
+### Crítico · Automações: 2 automação(ões) com erro de configuração
+
+O erro exato e o que fazer aparecem em cada item (2 com o erro encontrado nos reparos/logs).
+
+- Piscina liga bomba (automation.piscina_liga_bomba)
+  - **Erro:** `extra keys not allowed @ data['triggers'][0]['plataform']. Got 'state'`
+  - Tem uma chave que não existe nesse lugar (erro de digitação ou indentação, ou opção removida do HA).
+  - **O que fazer:** Veja a chave citada no erro: corrija o nome ou a indentação, ou apague-a. Esta automação não é editável pela interface: edite em packages/piscina.yaml, linha 5.
+  - Arquivo: `packages/piscina.yaml`, linha 5
+- Portão noturno (automation.portao_noturno)
+  - **Erro:** `Unknown device 'a1b2c3'`
+  - Usa um dispositivo que não existe mais (removido ou re-pareado, o id mudou).
+  - **O que fazer:** Abra a automação e troque o gatilho/condição/ação de dispositivo pelo novo dispositivo, ou use um gatilho de estado com o entity_id (sobrevive à troca de dispositivo).
+  - Arquivo: `automations.yaml`, linha 10
+
+> 💡 Corrija cada uma (no editor, se estiver no automations.yaml, ou no arquivo indicado) e recarregue as automações.
+
+🔗 Recarregar automações (`/developer-tools/yaml`)
+
+### Crítico · Automações: 1 id(s) de automação duplicado(s): automações ignoradas
+
+- id 1700000000001: Luz da varanda ao anoitecer (automations.yaml:1) / Varanda cópia (automations.yaml:21)
+  - Duas automações usam o mesmo id. O HA carrega só uma e ignora a outra, sem avisar na interface.
+  - **O que fazer:** Troque o id de uma delas por um valor único (qualquer texto ou número que não se repita) e recarregue as automações.
+  - Arquivo: `automations.yaml`, linha 21
+
+🔗 Recarregar automações (`/developer-tools/yaml`)
+
 ### Crítico · Automações: 1 automação(ões) referenciam entidades inexistentes
 
 - Alerta porta aberta (automation.alerta_porta_aberta) → binary_sensor.porta_lavanderia
@@ -102,6 +130,16 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 16:0
 
 🔗 Abrir Automações (`/config/automation/dashboard`)
 
+### Crítico · Automações: ID duplicado em automation: uma entidade está sendo ignorada (1x no log)
+
+Duas configurações (automações, sensores template etc.) usam o mesmo id/unique_id. O HA carrega a primeira e ignora a outra a cada início.
+
+- [core] automation: Platform automation does not generate unique IDs. ID 1700000000001 already exists - ignoring automation.varanda_copia (1x)
+
+> 💡 Procure o id citado na mensagem nos seus YAML (automations.yaml, packages, configuration.yaml) e troque um deles por um valor único. Depois recarregue a configuração.
+
+🔗 Abrir integração automation (`/config/integrations/integration/automation`) · [Documentação de automation](https://www.home-assistant.io/integrations/automation/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22) · Abrir Logs (`/config/logs`)
+
 ### Crítico · Automações: Ação (serviço) inexistente sendo chamada (1x no log)
 
 Uma automação/script chama uma ação que não existe (integração removida ou nome errado).
@@ -109,6 +147,16 @@ Uma automação/script chama uma ação que não existe (integração removida o
 - [core] automation: Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found (1x)
 
 > 💡 Corrija o nome da ação ou reinstale a integração que a fornece.
+
+🔗 Abrir integração automation (`/config/integrations/integration/automation`) · [Documentação de automation](https://www.home-assistant.io/integrations/automation/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22) · Abrir Logs (`/config/logs`)
+
+### Crítico · Automações: Automação com configuração inválida (1x no log)
+
+A automação não carrega e fica indisponível.
+
+- [core] automation: Automation with alias 'Piscina liga bomba' could not be validated and has been disabled: extra keys not allowed @ data['triggers'][0]['plataform']. Got 'state' (1x)
+
+> 💡 Corrija a automação no editor; a mensagem indica o campo com problema.
 
 🔗 Abrir integração automation (`/config/integrations/integration/automation`) · [Documentação de automation](https://www.home-assistant.io/integrations/automation/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22) · Abrir Logs (`/config/logs`)
 
@@ -138,6 +186,18 @@ A integração não conseguiu iniciar; as entidades dela ficam indisponíveis.
 
 - Recarregar Tuya [tuya]: `Configurações > Dispositivos e serviços > Tuya [tuya] > ⋮ > Recarregar`
 
+### Crítico · Reparos: [automation] validation_failed_schema
+
+entity_id=automation.portao_noturno, name=Portão noturno, error=Unknown device 'a1b2c3', edit=/config/automation/edit/1700000000009
+
+> 💡 Abra Configurações > Reparos para resolver.
+
+🔗 Abrir Reparos (`/config/repairs`)
+
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Ignorar reparo validation_failed_schema: `Configurações > Reparos > ⋮ > Ignorar`
+
 ### Crítico · Sistema: Falta de memória (1x no log)
 
 Um processo foi encerrado por falta de memória.
@@ -147,6 +207,22 @@ Um processo foi encerrado por falta de memória.
 > 💡 Veja quais add-ons consomem mais memória e desative os que não usa.
 
 🔗 Abrir add-on core_mosquitto (`/hassio/addon/core_mosquitto/info`) · Log do add-on (`/hassio/addon/core_mosquitto/logs`) · Abrir Logs (`/config/logs`)
+
+### Alerta · Automações: 1 automação(ões) que não existem mais (entidades órfãs)
+
+A automação foi apagada, renomeada ou deixou de ser carregada, mas a entidade ficou no registro e aparece como indisponível. Não há erro de configuração para corrigir.
+
+- Velha apagada (automation.velha_apagada)
+  - A automação não existe mais na configuração (foi apagada, renomeada ou o arquivo dela deixou de ser carregado), mas a entidade ficou no registro.
+  - **O que fazer:** Se não sente falta dela, remova a entidade. Se deveria existir, confira o arquivo/pacote que a definia.
+
+> 💡 Remova as entidades das automações que você não usa mais.
+
+🔗 Abrir Entidades (`/config/entities`)
+
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Remover automation.velha_apagada ⚠️: `Configurações > Entidades > automation.velha_apagada > ⚙ > Excluir`
 
 ### Alerta · Backups: Último backup há 12 dias
 
@@ -320,6 +396,14 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 
 🔗 Abrir Automações (`/config/automation/dashboard`)
 
+### Sugestão · Automações: 1 automação(ões) sem 'id'
+
+- Velha apagada (automation.velha_apagada)
+
+> 💡 Sem id não dá para editar pela interface nem ver rastreamentos (traces).
+
+🔗 Abrir Automações (`/config/automation/dashboard`)
+
 ### Sugestão · Automações: 1 automação(ões) usam gatilhos de dispositivo
 
 - Alerta porta aberta (automation.alerta_porta_aberta)
@@ -483,14 +567,14 @@ Integrações de terceiros não são testadas pelo Home Assistant.
 
 <a id="entidades"></a>
 
-## 7. Entidades (24)
+## 7. Entidades (27)
 
 ### Por domínio
 
 | Domínio | Entidades |
 |---|---|
 | sensor | 7 |
-| automation | 4 |
+| automation | 7 |
 | light | 2 |
 | update | 2 |
 | binary_sensor | 1 |
@@ -510,7 +594,10 @@ Integrações de terceiros não são testadas pelo Home Assistant.
 | automation.alerta_porta_aberta | Alerta porta aberta | on | — | automation |
 | automation.cafe_da_manha | Café da manhã | on | — | automation |
 | automation.luz_da_varanda_ao_anoitecer | Luz da varanda ao anoitecer | on | — | automation |
+| automation.piscina_liga_bomba | Piscina liga bomba | unavailable | — | — |
+| automation.portao_noturno | Portão noturno | unavailable | — | — |
 | automation.teste_antigo | Teste antigo | off | — | automation |
+| automation.velha_apagada | Velha apagada | unavailable | — | — |
 | binary_sensor.porta_cozinha | Porta cozinha | off | Cozinha | zha |
 | device_tracker.iphone_do_alex | iPhone do Alex | home | — | mobile_app |
 | input_boolean.piscina_modo_ferias | Piscina modo férias | off | — | — |
@@ -534,14 +621,17 @@ Integrações de terceiros não são testadas pelo Home Assistant.
 
 <a id="automacoes"></a>
 
-## 8. Automações (4)
+## 8. Automações (7)
 
 | Automação | Estado | Modo | Último disparo |
 |---|---|---|---|
 | Alerta porta aberta | on | restart | — |
 | Café da manhã | on | single | 29/11/2026 12:00 |
 | Luz da varanda ao anoitecer | on | single | 29/11/2026 21:36 |
+| Piscina liga bomba | unavailable | — | — |
+| Portão noturno | unavailable | — | — |
 | Teste antigo | off | single | 14/05/2026 12:00 |
+| Velha apagada | unavailable | — | — |
 
 #### Alerta porta aberta
 
@@ -603,6 +693,24 @@ Acende a varanda no pôr do sol
 
 - light.turn_on → light.varanda
 
+#### Piscina liga bomba
+
+| Campo | Valor |
+|---|---|
+| Entidade | automation.piscina_liga_bomba |
+| Estado | unavailable |
+| Modo | — |
+| Último disparo | — |
+
+#### Portão noturno
+
+| Campo | Valor |
+|---|---|
+| Entidade | automation.portao_noturno |
+| Estado | unavailable |
+| Modo | — |
+| Último disparo | — |
+
 #### Teste antigo
 
 | Campo | Valor |
@@ -619,6 +727,15 @@ Acende a varanda no pôr do sol
 **Ações:**
 
 - light.toggle → light.luz_da_sala
+
+#### Velha apagada
+
+| Campo | Valor |
+|---|---|
+| Entidade | automation.velha_apagada |
+| Estado | unavailable |
+| Modo | — |
+| Último disparo | — |
 
 <a id="scripts"></a>
 
@@ -678,7 +795,7 @@ Linhas recentes dos logs do Core, do Supervisor e dos add-ons. Mensagens iguais 
 | Add-on core_mosquitto | 1 | 1 | 0 |
 | Add-on core_samba | 0 | 0 | 0 |
 | Add-on local_guardian | 0 | 0 | 0 |
-| Home Assistant Core | 62 | 52 | 9 |
+| Home Assistant Core | 64 | 54 | 9 |
 | Supervisor | 3 | 0 | 2 |
 
 ### Mensagens recorrentes (avisos e erros)
@@ -686,7 +803,9 @@ Linhas recentes dos logs do Core, do Supervisor e dos add-ons. Mensagens iguais 
 | Gravidade | Fonte | Componente | Nível | Vezes | Última vez | Mensagem |
 |---|---|---|---|---|---|---|
 | Crítico | Home Assistant Core | tuya | ERROR | 1 | 29/11/2026 22:01 | Error setting up entry Tuya for tuya |
+| Crítico | Home Assistant Core | automation | ERROR | 1 | 29/11/2026 22:03 | Platform automation does not generate unique IDs. ID 1700000000001 already exists - ignoring automation.varanda_copia |
 | Crítico | Home Assistant Core | automation | ERROR | 1 | 29/11/2026 22:04 | Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found |
+| Crítico | Home Assistant Core | automation | ERROR | 1 | — | Automation with alias 'Piscina liga bomba' could not be validated and has been disabled: extra keys not allowed @ data['triggers'][0]['plataform']. Got 'state' |
 | Crítico | Add-on core_mosquitto | mosquitto | ERROR | 1 | 29/11/2026 21:00 | OOM: Out of memory while handling client |
 | Alerta | Home Assistant Core | tuya | ERROR | 48 | — | Error connecting to Tuya cloud: timeout |
 | Alerta | Home Assistant Core | http | WARNING | 2 | 29/11/2026 22:03 | Login attempt or request with invalid authentication from 203.0.113.7 (203.0.113.7). Requested URL: '/api/'. |
@@ -723,6 +842,25 @@ Traceback (most recent call last):
 TimeoutError
 ```
 
+#### Crítico · ID duplicado em automation: uma entidade está sendo ignorada (1x)
+
+Duas configurações (automações, sensores template etc.) usam o mesmo id/unique_id. O HA carrega a primeira e ignora a outra a cada início.
+
+**Como corrigir:** Procure o id citado na mensagem nos seus YAML (automations.yaml, packages, configuration.yaml) e troque um deles por um valor único. Depois recarregue a configuração.
+
+🔗 Abrir integração automation (`/config/integrations/integration/automation`) · [Documentação de automation](https://www.home-assistant.io/integrations/automation/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22)
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | homeassistant.components.automation |
+| Ocorrências | 1 |
+| Período | 29/11/2026 22:03 a 29/11/2026 22:03 |
+
+```text
+Platform automation does not generate unique IDs. ID 1700000000001 already exists - ignoring automation.varanda_copia
+```
+
 #### Crítico · Ação (serviço) inexistente sendo chamada (1x)
 
 Uma automação/script chama uma ação que não existe (integração removida ou nome errado).
@@ -740,6 +878,25 @@ Uma automação/script chama uma ação que não existe (integração removida o
 
 ```text
 Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found
+```
+
+#### Crítico · Automação com configuração inválida (1x)
+
+A automação não carrega e fica indisponível.
+
+**Como corrigir:** Corrija a automação no editor; a mensagem indica o campo com problema.
+
+🔗 Abrir integração automation (`/config/integrations/integration/automation`) · [Documentação de automation](https://www.home-assistant.io/integrations/automation/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22)
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | homeassistant.components.automation |
+| Ocorrências | 1 |
+| Período | — a — |
+
+```text
+Automation with alias 'Piscina liga bomba' could not be validated and has been disabled: extra keys not allowed @ data['triggers'][0]['plataform']. Got 'state'
 ```
 
 #### Crítico · Falta de memória (1x)
@@ -987,7 +1144,7 @@ Configuração declarada em arquivos YAML, a partir do configuration.yaml e de t
 
 | Package | Domínios |
 |---|---|
-| piscina | input_boolean, template |
+| piscina | automation, input_boolean, template |
 
 ### Recorder
 
@@ -1033,8 +1190,8 @@ Configuração declarada em arquivos YAML, a partir do configuration.yaml e de t
 | Arquivo | Incluído por | Linhas | Chaves principais |
 |---|---|---|---|
 | configuration.yaml | — | 45 | automation, default_config, homeassistant, http, logger, mqtt_statestream, notify, recorder, scene, script, sensor |
-| automations.yaml | configuration.yaml | 10 |  |
-| packages/piscina.yaml | configuration.yaml | 9 | input_boolean, template |
+| automations.yaml | configuration.yaml | 27 |  |
+| packages/piscina.yaml | configuration.yaml | 19 | automation, input_boolean, template |
 | scenes.yaml | configuration.yaml | 2 |  |
 | scripts.yaml | configuration.yaml | 2 |  |
 
@@ -1099,6 +1256,23 @@ sensor:
     - action: light.turn_on
       target:
         entity_id: light.varanda
+- id: '1700000000009'
+  alias: Portão noturno
+  triggers:
+    - trigger: device
+      device_id: a1b2c3
+      domain: cover
+      type: opened
+  actions:
+    - action: notify.notify
+      data:
+        message: Portão aberto
+- id: '1700000000001'
+  alias: Varanda cópia
+  triggers:
+    - trigger: time
+      at: "08:00:00"
+  actions: []
 ```
 
 #### packages/piscina.yaml
@@ -1107,6 +1281,16 @@ sensor:
 input_boolean:
   piscina_modo_ferias:
     name: Piscina modo férias
+automation:
+  - id: piscina_bomba
+    alias: Piscina liga bomba
+    triggers:
+      - plataform: state
+        entity_id: input_boolean.piscina_modo_ferias
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.bomba_piscina
 template:
   - sensor:
       - name: Temperatura piscina média
