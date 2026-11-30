@@ -1,0 +1,69 @@
+# Guardian
+
+O Guardian varre toda a sua instalação do Home Assistant e gera uma **documentação completa e profissional**,
+com diagnóstico de problemas e sugestões de melhoria.
+
+## O que é documentado
+
+| Seção | Conteúdo |
+|---|---|
+| Resumo executivo | Nota de saúde (0–100), totais e pontos de atenção prioritários |
+| Sistema | Versões (Core, Supervisor, OS), hardware, disco, fuso, idioma, pessoas, tamanho do banco |
+| Diagnóstico | Problemas (crítico/alerta) e recomendações (sugestão/informação), cada um com itens afetados e o que fazer |
+| Integrações | Todas as instâncias, estado, nº de dispositivos e entidades, tipo de comunicação, custom |
+| Áreas e andares | Áreas, andar, dispositivos e entidades por área |
+| Dispositivos | Fabricante, modelo, área, integração, firmware |
+| Entidades | Contagem por domínio e lista completa com estado, área e plataforma |
+| Automações | Estado, modo, último disparo, gatilhos, condições e ações de cada uma |
+| Scripts e cenas | Lista com descrição e último uso |
+| Add-ons | Versão, atualização disponível, estado, início e atualização automáticos |
+| Configuração YAML | `configuration.yaml` e todos os arquivos incluídos (`!include`, `!include_dir_*`, packages): mapa de arquivos, domínios, recorder/logger/http, nomes dos segredos e o conteúdo de cada arquivo |
+
+## Checagens feitas
+
+- Integrações com falha, desativadas ou ignoradas; integrações personalizadas
+- Dispositivos offline e sem área; entidades indisponíveis, órfãs e com nome duplicado
+- Baterias baixas
+- Automações com erro, desligadas, nunca disparadas, paradas há muito tempo, sem `id`, sem descrição,
+  com gatilhos de dispositivo e **referenciando entidades que não existem**
+- Scripts com erro ou referências quebradas
+- Atualizações pendentes (Core, add-ons, integrações)
+- Backups: inexistentes, antigos ou só no próprio dispositivo
+- Reparos (Repairs) e Resolution Center do Supervisor
+- Erros e avisos do log
+- Espaço em disco, tamanho e fila do banco do recorder
+- YAML: erros de sintaxe, senhas/tokens em texto puro, `!secret` sem valor e segredos não usados
+
+## Privacidade
+
+- Tudo roda localmente; nada sai da sua rede.
+- O conteúdo de `secrets.yaml` **nunca é lido**, apenas o nome das chaves.
+- Senhas, tokens, chaves de API e a localização da casa escritos em texto puro são substituídos por
+  `«oculto pelo Guardian»` no relatório.
+
+## Onde ver o relatório
+
+- **Painel "Guardian"** na barra lateral (Ingress), com botão "Varrer agora" e downloads.
+- Arquivos em `/share/guardian/` (acessíveis pelo Samba em `\\HOMEASSISTANT\share\guardian`):
+  - `guardian-report.md` e `guardian-report.html`: a documentação
+  - `guardian-snapshot.json`: dados brutos coletados
+  - `guardian-result.json`: diagnóstico em formato estruturado
+  - `history/`: as últimas 10 versões em Markdown
+
+## Opções
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `scan_on_start` | `true` | Varre ao iniciar o add-on |
+| `scan_interval_hours` | `24` | Repete a cada N horas (0 desativa) |
+| `output_dir` | `/share/guardian` | Pasta dos relatórios |
+| `unused_automation_days` | `90` | Dias sem disparar para considerar automação sem uso |
+| `battery_threshold` | `20` | Percentual de bateria baixa |
+| `backup_max_age_days` | `7` | Idade máxima aceitável do último backup |
+| `include_entity_list` | `true` | Inclui a lista completa de entidades |
+| `include_automation_details` | `true` | Inclui gatilhos/condições/ações de cada automação |
+
+## Permissões
+
+O add-on usa `homeassistant_api`, `hassio_api` com papel `manager` (necessário para ler logs, add-ons e backups)
+e monta a pasta de configuração **somente leitura**. Ele não altera nada na sua instalação.

@@ -1,0 +1,44 @@
+# Configuração principal
+default_config:
+
+homeassistant:
+  name: Casa do Alex
+  unit_system: metric
+  time_zone: America/Sao_Paulo
+  latitude: -23.55
+  longitude: -46.63
+  packages: !include_dir_named packages
+
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 172.30.33.0/24
+
+recorder:
+  purge_keep_days: 10
+  exclude:
+    domains:
+      - sun
+
+logger:
+  default: warning
+  logs:
+    custom_components.hacs: info
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+mqtt_statestream:
+  base_topic: homeassistant
+
+notify:
+  - platform: telegram
+    name: alex
+    chat_id: !secret telegram_chat_id
+
+sensor:
+  - platform: rest
+    resource: http://192.168.1.50/api
+    name: Inversor
+    password: minhasenha123

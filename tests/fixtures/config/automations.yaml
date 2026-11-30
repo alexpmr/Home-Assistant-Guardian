@@ -1,0 +1,9 @@
+- id: '1700000000001'
+  alias: Luz da varanda ao anoitecer
+  triggers:
+    - trigger: sun
+      event: sunset
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.varanda

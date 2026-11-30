@@ -1,0 +1,176 @@
+"""Ponto de entrada do add-on: varredura agendada + painel via Ingress."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import os
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from aiohttp import web
+
+from .analyzer import Analyzer, Options
+from .report import build_document, render_html, render_markdown
+
+_LOGGER = logging.getLogger("guardian")
+INGRESS_PROXY_IP = "172.30.32.2"
+HISTORY_KEEP = 10
+
+DEFAULTS: dict[str, Any] = {
+    "scan_on_start": True, "scan_interval_hours": 24, "output_dir": "/share/guardian",
+    "unused_automation_days": 90, "battery_threshold": 20, "backup_max_age_days": 7,
+    "include_entity_list": True, "include_automation_details": True,
+}
+
+
+def load_options(path: str | None) -> dict[str, Any]:
+    opts = dict(DEFAULTS)
+    if path and os.path.isfile(path):
+        with open(path, encoding="utf-8") as fh:
+            opts.update(json.load(fh))
+    return opts
+
+
+def write_reports(snapshot: dict[str, Any], opts: dict[str, Any]) -> dict[str, Any]:
+    result = Analyzer(snapshot, Options.from_dict(opts)).run()
+    doc = build_document(result, opts)
+    out = Path(opts["output_dir"])
+    out.mkdir(parents=True, exist_ok=True)
+    md = render_markdown(doc)
+    (out / "guardian-report.md").write_text(md, encoding="utf-8")
+    (out / "guardian-report.html").write_text(render_html(doc), encoding="utf-8")
+    (out / "guardian-snapshot.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    (out / "guardian-result.json").write_text(json.dumps(result, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+
+    hist = out / "history"
+    hist.mkdir(exist_ok=True)
+    (hist / f"guardian-{datetime.now():%Y%m%d-%H%M}.md").write_text(md, encoding="utf-8")
+    for old in sorted(hist.glob("guardian-*.md"))[:-HISTORY_KEEP]:
+        old.unlink()
+    _LOGGER.info("Relatório gravado em %s (nota %s/100, %s achados)", out, result["score"], len(result["findings"]))
+    return {"result": result, "doc": doc}
+
+
+class GuardianApp:
+    def __init__(self, opts: dict[str, Any]) -> None:
+        self.opts = opts
+        self.doc: dict[str, Any] | None = None
+        self.last_error: str | None = None
+        self.scanning = False
+        self._lock = asyncio.Lock()
+
+    async def scan(self) -> None:
+        from .collector import Collector  # import tardio: modo --fixture não precisa de token
+
+        async with self._lock:
+            self.scanning = True
+            try:
+                _LOGGER.info("Iniciando varredura…")
+                snapshot = await Collector(config_dir=os.environ.get("GUARDIAN_CONFIG_DIR", "/homeassistant")).collect()
+                self.doc = (await asyncio.to_thread(write_reports, snapshot, self.opts))["doc"]
+                self.last_error = None
+            except Exception as err:  # noqa: BLE001
+                self.last_error = str(err)
+                _LOGGER.exception("Falha na varredura")
+            finally:
+                self.scanning = False
+
+    async def scheduler(self) -> None:
+        if self.opts["scan_on_start"]:
+            await self.scan()
+        hours = self.opts["scan_interval_hours"]
+        while hours > 0:
+            await asyncio.sleep(hours * 3600)
+            await self.scan()
+
+    # --- Web (Ingress) ---------------------------------------------------
+    @web.middleware
+    async def only_ingress(self, request: web.Request, handler):
+        if request.remote not in (INGRESS_PROXY_IP, "127.0.0.1", "::1"):
+            raise web.HTTPForbidden(text="Acesso permitido somente pelo Ingress do Home Assistant.")
+        return await handler(request)
+
+    async def index(self, request: web.Request) -> web.Response:
+        actions = ('<div class="actions"><form method="post" action="scan" style="display:inline">'
+                   '<button type="submit">Varrer agora</button></form>'
+                   '<a href="download/md">Baixar Markdown</a><a href="download/html">Baixar HTML</a>'
+                   '<a href="download/json">Baixar dados (JSON)</a></div>')
+        if self.scanning and self.doc is None:
+            return web.Response(content_type="text/html", text=_simple_page(
+                "Varredura em andamento… esta página atualiza sozinha.", refresh=True))
+        if self.doc is None:
+            msg = f"Nenhum relatório ainda. {('Erro: ' + self.last_error) if self.last_error else ''}"
+            return web.Response(content_type="text/html", text=_simple_page(msg, button=True))
+        return web.Response(content_type="text/html", text=render_html(self.doc, actions))
+
+    async def trigger_scan(self, request: web.Request) -> web.Response:
+        if not self.scanning:
+            asyncio.create_task(self.scan())
+        return web.Response(content_type="text/html", text=_simple_page(
+            "Varredura iniciada. Esta página volta ao relatório quando terminar.", refresh=True))
+
+    async def download(self, request: web.Request) -> web.StreamResponse:
+        files = {"md": "guardian-report.md", "html": "guardian-report.html", "json": "guardian-snapshot.json"}
+        name = files.get(request.match_info["fmt"])
+        path = Path(self.opts["output_dir"]) / (name or "")
+        if not name or not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    async def status(self, request: web.Request) -> web.Response:
+        return web.json_response({"scanning": self.scanning, "has_report": self.doc is not None,
+                                  "score": self.doc and self.doc["score"], "error": self.last_error})
+
+
+def _simple_page(message: str, refresh: bool = False, button: bool = False) -> str:
+    script = ("<script>setInterval(async()=>{const r=await fetch('status');const s=await r.json();"
+              "if(!s.scanning)location.href='./'},3000)</script>") if refresh else ""
+    btn = '<form method="post" action="scan"><button type="submit">Varrer agora</button></form>' if button else ""
+    return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Guardian</title>'
+            f'<style>body{{font:16px system-ui;display:grid;place-items:center;min-height:90vh;background:#f6f7f9;color:#1c2330}}'
+            f'@media (prefers-color-scheme:dark){{body{{background:#11151b;color:#e6e9ee}}}}button{{font:inherit;padding:8px 16px}}</style>'
+            f'</head><body><div><h1>🛡️ Guardian</h1><p>{message}</p>{btn}</div>{script}</body></html>')
+
+
+async def serve(opts: dict[str, Any], port: int) -> None:
+    app_state = GuardianApp(opts)
+    app = web.Application(middlewares=[app_state.only_ingress])
+    app.add_routes([web.get("/", app_state.index), web.post("/scan", app_state.trigger_scan),
+                    web.get("/status", app_state.status), web.get("/download/{fmt}", app_state.download)])
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", port).start()
+    _LOGGER.info("Painel disponível via Ingress (porta %s)", port)
+    await app_state.scheduler()
+    await asyncio.Event().wait()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Home Assistant Guardian")
+    parser.add_argument("--options", default="/data/options.json")
+    parser.add_argument("--fixture", help="Gera o relatório a partir de um snapshot JSON (sem conectar ao HA)")
+    parser.add_argument("--output", help="Sobrescreve output_dir")
+    parser.add_argument("--port", type=int, default=8099)
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
+
+    opts = load_options(args.options)
+    if args.output:
+        opts["output_dir"] = args.output
+    if args.fixture:
+        with open(args.fixture, encoding="utf-8") as fh:
+            snapshot = json.load(fh)
+        if snapshot.get("_config_dir"):  # permite testar a leitura de YAML com uma pasta de exemplo
+            from .yaml_config import read_config
+            snapshot.setdefault("files", {})["yaml"] = read_config(
+                os.path.join(os.path.dirname(os.path.abspath(args.fixture)), snapshot["_config_dir"]))
+        write_reports(snapshot, opts)
+        return
+    asyncio.run(serve(opts, args.port))
+
+
+if __name__ == "__main__":
+    main()
