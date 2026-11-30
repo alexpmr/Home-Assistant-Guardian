@@ -12,9 +12,20 @@ Veja um exemplo de relatório gerado com dados fictícios em [`docs/exemplo/`](d
 
 ### Pelo repositório (recomendado)
 
+[![Adicionar repositório ao Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Falexpmr%2FHome-Assistant-Guardian)
+
+Clique no botão acima ou faça à mão:
+
 1. Em **Configurações → Add-ons → Loja de add-ons**, menu ⋮ → **Repositórios**.
-2. Adicione `https://github.com/alexpmr/Home-Assistant-Guardian`.
-3. Instale **Guardian**, inicie e abra o painel **Guardian** na barra lateral.
+2. Adicione `https://github.com/alexpmr/Home-Assistant-Guardian` e feche a janela.
+3. Instale **Guardian** (o primeiro build leva alguns minutos), inicie e abra o painel **Guardian** na barra lateral.
+
+### Atualizações
+
+Cada nova versão publicada aqui aparece no Home Assistant como atualização do add-on, igual aos add-ons oficiais
+(o HA verifica o repositório periodicamente; para forçar, use ⋮ → **Verificar atualizações** na loja).
+As novidades de cada versão estão no [CHANGELOG](guardian/CHANGELOG.md). Os relatórios ficam em `/share/guardian`
+e não são apagados ao atualizar ou reinstalar.
 
 ### Como add-on local (para desenvolvimento)
 
