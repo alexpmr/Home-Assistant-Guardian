@@ -19,6 +19,23 @@ from .yaml_config import read_config
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_SUPERVISOR_URL = "http://supervisor"
+S6_ENV_DIR = "/run/s6/container_environment"
+
+
+def find_token() -> str:
+    """Token do Supervisor: variável de ambiente ou, como reserva, o ambiente salvo pelo s6-overlay."""
+    for name in ("SUPERVISOR_TOKEN", "HASSIO_TOKEN"):
+        if os.environ.get(name):
+            return os.environ[name]
+        path = os.path.join(S6_ENV_DIR, name)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                token = fh.read().strip()
+            if token:
+                return token
+        except OSError:
+            continue
+    return ""
 
 # Comandos WebSocket simples (sem parâmetros) -> chave no snapshot
 WS_COMMANDS: dict[str, str] = {
@@ -99,7 +116,7 @@ class Collector:
 
     def __init__(self, token: str | None = None, supervisor_url: str | None = None,
                  config_dir: str = "/homeassistant") -> None:
-        self.token = token or os.environ.get("SUPERVISOR_TOKEN", "")
+        self.token = token or find_token()
         self.supervisor_url = (supervisor_url or os.environ.get("GUARDIAN_SUPERVISOR_URL")
                                or DEFAULT_SUPERVISOR_URL).rstrip("/")
         self.config_dir = config_dir

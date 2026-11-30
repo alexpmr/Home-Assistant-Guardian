@@ -119,3 +119,15 @@ def test_bad_token_reports_error():
     snap = asyncio.run(run())
     assert "websocket" in snap["errors"] and "core_info" in snap["errors"]
     Analyzer(snap).run()  # não pode quebrar com dados faltando
+
+
+def test_token_from_s6_env(tmp_path, monkeypatch):
+    from guardian import collector
+    monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
+    monkeypatch.delenv("HASSIO_TOKEN", raising=False)
+    monkeypatch.setattr(collector, "S6_ENV_DIR", str(tmp_path))
+    assert collector.find_token() == ""
+    (tmp_path / "SUPERVISOR_TOKEN").write_text("abc\n")
+    assert collector.find_token() == "abc"
+    monkeypatch.setenv("SUPERVISOR_TOKEN", "env")
+    assert collector.find_token() == "env"
