@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+- Watchdog: o Supervisor reinicia o Guardian sozinho se o painel parar de responder.
+- Documentação: explica o diálogo vazio "Guardian / Não / OK" que o HA mostra ao abrir o painel com o add-on
+  parado (logo após instalar ou atualizar). Basta clicar em OK para iniciar.
+
 ## 0.4.0
 - Corrigido: os botões de correção do painel não faziam nada (um erro de JavaScript impedia o script do painel de
   rodar; também afetava os filtros). Isso incluía recarregar integrações e remover entidades órfãs.

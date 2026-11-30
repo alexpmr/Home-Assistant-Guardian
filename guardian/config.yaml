@@ -1,5 +1,5 @@
 name: Guardian
-version: "0.4.0"
+version: "0.4.1"
 slug: guardian
 description: Varre todo o Home Assistant e gera documentação completa, problemas e sugestões de melhoria.
 url: https://github.com/alexpmr/Home-Assistant-Guardian
@@ -9,6 +9,8 @@ arch:
 init: false
 startup: application
 boot: auto
+# Reinicia o add-on sozinho se o painel parar de responder
+watchdog: tcp://[HOST]:[PORT:8099]
 # Acesso às APIs do Home Assistant e do Supervisor
 homeassistant_api: true
 hassio_api: true

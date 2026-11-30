@@ -61,6 +61,9 @@ interface, na linha de comando (`ha ...`) ou em YAML.
 ## Onde ver o relatório
 
 - **Painel "Guardian"** na barra lateral (Ingress), com botão "Processar novamente" e downloads.
+  Se o add-on estiver parado (por exemplo, logo depois de instalar ou atualizar), o HA pergunta se quer iniciá-lo
+  antes de abrir o painel. Em versões beta do HA esse diálogo pode aparecer sem texto, só com "Não" e "OK":
+  clique em **OK**.
 - Arquivos em `/share/guardian/` (acessíveis pelo Samba em `\\HOMEASSISTANT\share\guardian`):
   - `guardian-report.md` e `guardian-report.html`: a documentação
   - `guardian-snapshot.json`: dados brutos coletados
