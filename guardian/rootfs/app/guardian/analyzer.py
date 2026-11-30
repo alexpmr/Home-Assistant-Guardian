@@ -77,6 +77,7 @@ class Finding:
     actions: list[dict] = field(default_factory=list)
     links: list[dict] = field(default_factory=list)          # [{"label", "href"}] telas do HA ou documentação
     item_links: dict[str, str] = field(default_factory=dict)  # texto do item -> tela do HA onde se corrige
+    item_details: dict[str, dict] = field(default_factory=dict)  # texto do item -> {erro, o que é, o que fazer, arquivo...}
 
 
 @dataclass
@@ -173,6 +174,7 @@ class Analyzer:
         self.now = now or _parse_dt(snapshot.get("collected_at")) or datetime.now(timezone.utc)
         self.findings: list[Finding] = []
         self._log_analysis: dict[str, Any] | None = None
+        self._editable_ids: set[str] | None = None
 
         self.states = {st["entity_id"]: st for st in snapshot.get("states") or []}
         self.entities = snapshot.get("entities") or []
@@ -187,9 +189,10 @@ class Analyzer:
     def add(self, severity: str, category: str, title: str, detail: str = "",
             suggestion: str = "", items: Iterable[str] | None = None,
             actions: Iterable[A.Action] | None = None, links: Iterable[dict] | None = None,
-            item_links: dict[str, str] | None = None) -> None:
+            item_links: dict[str, str] | None = None, item_details: dict[str, dict] | None = None) -> None:
         self.findings.append(Finding(severity, category, title, detail, suggestion, list(items or []),
-                                     [a.to_dict() for a in actions or []], list(links or []), dict(item_links or {})))
+                                     [a.to_dict() for a in actions or []], list(links or []), dict(item_links or {}),
+                                     dict(item_details or {})))
 
     def name_of(self, entity_id: str) -> str:
         st = self.states.get(entity_id)
@@ -211,8 +214,11 @@ class Analyzer:
         """Tela do HA onde a entidade é editada/corrigida."""
         domain = entity_id.split(".")[0]
         attrs = (self.states.get(entity_id) or {}).get("attributes", {})
-        if domain == "automation" and attrs.get("id"):
-            return f"/config/automation/edit/{attrs['id']}"
+        if domain == "automation":
+            # o editor só abre automações que estão no automations.yaml (as de packages/outros arquivos dão erro)
+            if attrs.get("id") and str(attrs["id"]) in self.editable_automation_ids():
+                return f"/config/automation/edit/{attrs['id']}"
+            return None
         if domain == "script":
             return f"/config/script/edit/{entity_id.split('.', 1)[1]}"
         reg = self.entity_reg.get(entity_id) or {}
@@ -221,6 +227,17 @@ class Analyzer:
         if reg.get("config_entry_id") and reg["config_entry_id"] in self.entries:
             return f"/config/integrations/integration/{self.entries[reg['config_entry_id']]['domain']}"
         return None
+
+    def editable_automation_ids(self) -> set[str]:
+        if self._editable_ids is None:
+            from .autodiag import _yaml_index
+            yaml_info = (self.s.get("files") or {}).get("yaml") or {}
+            self._editable_ids = {str(x["id"]) for x in _yaml_index(yaml_info)
+                                  if x["id"] and x["path"].split("/")[-1] == "automations.yaml"}
+            if not yaml_info.get("files"):  # YAML não lido: não dá para saber, mantém o link
+                self._editable_ids = {str(st["attributes"].get("id")) for st in self.states.values()
+                                      if st.get("attributes", {}).get("id")}
+        return self._editable_ids
 
     def _enrich_links(self, f: Finding) -> None:
         """Todo achado ganha um caminho para a correção: links por item e, sem botão, a tela do HA."""
@@ -448,10 +465,8 @@ class Analyzer:
         configs = self.s.get("automation_configs") or {}
         if not autos:
             return
-        unavailable = [self.name_of(e) for e, st in autos.items() if st.get("state") == "unavailable"]
-        if unavailable:
-            self.add("critical", "Automações", f"{len(unavailable)} automação(ões) com erro de configuração",
-                     items=unavailable, suggestion="Abra cada uma no editor; o erro aparece no topo. Veja também o log.")
+        self._check_unavailable_automations()
+        self._check_duplicate_automation_ids()
         off = [self.name_of(e) for e, st in autos.items() if st.get("state") == "off"]
         if off:
             self.add("info", "Automações", f"{len(off)} automação(ões) desligada(s)", items=off,
@@ -494,15 +509,76 @@ class Analyzer:
                      items=device_triggers,
                      suggestion="Gatilhos de estado (entity_id) são mais legíveis e sobrevivem à troca do dispositivo.")
 
+    def _check_unavailable_automations(self) -> None:
+        from .autodiag import diagnose
+        raw = self.s.get("logs") or {}
+        entries = parse_log_lines(raw.get("core") or [], "core") + from_system_log(self.s.get("system_log") or [])
+        diag = diagnose(self.states, self.entity_reg, self.s.get("repairs") or [],
+                        (self.s.get("files") or {}).get("yaml") or {}, entries, self.s.get("automation_configs") or {})
+
+        def item(d: dict) -> str:
+            return f"{d['name']} ({d['entity_id']})"
+
+        def details(d: dict) -> dict:
+            return {k: d.get(k) for k in ("error", "what", "fix", "file", "line", "snippet") if d.get(k)}
+
+        broken = diag["broken"]
+        if broken:
+            links = {item(d): f"/config/automation/edit/{d['id']}" for d in broken if d["editable"]}
+            with_err = sum(1 for d in broken if d.get("error"))
+            self.add("critical", "Automações", f"{len(broken)} automação(ões) com erro de configuração",
+                     detail=f"O erro exato e o que fazer aparecem em cada item ({with_err} com o erro encontrado nos reparos/logs).",
+                     items=[item(d) for d in broken], item_links=links, item_details={item(d): details(d) for d in broken},
+                     links=[{"label": "Recarregar automações", "href": "/developer-tools/yaml"}],
+                     suggestion="Corrija cada uma (no editor, se estiver no automations.yaml, ou no arquivo indicado) e "
+                                "recarregue as automações.")
+        orphans = diag["orphans"]
+        if orphans:
+            acts = [A.remove_entity(d["entity_id"]) for d in orphans]
+            if len(acts) > 1:
+                acts.insert(0, A.remove_entities([d["entity_id"] for d in orphans]))
+            self.add("warning", "Automações", f"{len(orphans)} automação(ões) que não existem mais (entidades órfãs)",
+                     detail="A automação foi apagada, renomeada ou deixou de ser carregada, mas a entidade ficou no "
+                            "registro e aparece como indisponível. Não há erro de configuração para corrigir.",
+                     items=[item(d) for d in orphans], item_details={item(d): details(d) for d in orphans},
+                     actions=acts, links=[{"label": "Abrir Entidades", "href": "/config/entities"}],
+                     suggestion="Remova as entidades das automações que você não usa mais.")
+
+    def _check_duplicate_automation_ids(self) -> None:
+        from .autodiag import duplicate_ids
+        dups = duplicate_ids((self.s.get("files") or {}).get("yaml") or {})
+        if not dups:
+            return
+        items, details = [], {}
+        for d in dups:
+            label = f"id {d['id']}: " + " / ".join(f"{p['alias'] or '?'} ({p['path']}:{p['line']})" for p in d["places"])
+            items.append(label)
+            details[label] = {"what": "Duas automações usam o mesmo id. O HA carrega só uma e ignora a outra, sem avisar na interface.",
+                              "fix": "Troque o id de uma delas por um valor único (qualquer texto ou número que não se repita) "
+                                     "e recarregue as automações.",
+                              "file": d["places"][1]["path"], "line": d["places"][1]["line"], "snippet": d["places"][1]["snippet"]}
+        self.add("critical", "Automações", f"{len(dups)} id(s) de automação duplicado(s): automações ignoradas",
+                 items=items, item_details=details, links=[{"label": "Recarregar automações", "href": "/developer-tools/yaml"}])
+
     def check_scripts(self) -> None:
         configs = self.s.get("script_configs") or {}
         broken = self._check_references("script", configs)
         if broken:
             self.add("critical", "Scripts", f"{len(broken)} script(s) referenciam entidades inexistentes", items=broken)
-        bad = [self.name_of(e) for e, st in self.states.items()
-               if e.startswith("script.") and st.get("state") == "unavailable"]
+        unavailable = {e: st for e, st in self.states.items() if e.startswith("script.") and st.get("state") == "unavailable"}
+        orphans = [e for e, st in unavailable.items() if st.get("attributes", {}).get("restored")]
+        bad = [self.name_of(e) for e in unavailable if e not in orphans]
         if bad:
-            self.add("critical", "Scripts", f"{len(bad)} script(s) com erro", items=bad)
+            self.add("critical", "Scripts", f"{len(bad)} script(s) com erro", items=bad,
+                     suggestion="Veja o erro em Configurações > Sistema > Logs logo após recarregar os scripts.")
+        if orphans:
+            acts = [A.remove_entity(e) for e in orphans]
+            if len(acts) > 1:
+                acts.insert(0, A.remove_entities(orphans))
+            self.add("warning", "Scripts", f"{len(orphans)} script(s) que não existem mais (entidades órfãs)",
+                     detail="O script foi apagado ou renomeado, mas a entidade ficou no registro.",
+                     items=[self.name_of(e) for e in orphans], actions=acts,
+                     suggestion="Remova as entidades dos scripts que você não usa mais.")
 
     def check_updates(self) -> None:
         pending, upd_actions = [], []

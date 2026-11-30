@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+- Automações indisponíveis: agora o Guardian separa as que têm erro de configuração das **órfãs** (a automação não
+  existe mais e só a entidade ficou no registro, com estado restaurado). Antes as órfãs apareciam como "erro de
+  configuração". As órfãs ganham botão para remover a entidade (uma a uma ou todas).
+- Para cada automação com erro: o erro exato (dos reparos, do system_log ou do log), o que significa, o que fazer,
+  o arquivo, a linha e o trecho YAML.
+- O link para o editor só aparece para automações do automations.yaml. As de packages e outros arquivos mostram o
+  arquivo e a linha (o editor do HA não abre essas e mostrava "Somente automações em automations.yaml são editáveis").
+- Novo: IDs de automação duplicados (o HA ignora uma delas sem avisar) e o erro "does not generate unique IDs" no log.
+- Scripts órfãos separados dos scripts com erro.
+- Inglês: painel e relatório em inglês ou português, seguindo o idioma do HA (opção `language`: auto, pt-BR, en).
+  README e documentação com seção em inglês.
+
 ## 0.4.1
 - Watchdog: o Supervisor reinicia o Guardian sozinho se o painel parar de responder.
 - Documentação: explica o diálogo vazio "Guardian / Não / OK" que o HA mostra ao abrir o painel com o add-on

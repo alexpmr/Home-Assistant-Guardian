@@ -27,3 +27,6 @@ configuration:
   zip_include_storage:
     name: Include .storage folder in ZIP
     description: Registries, dashboards and UI integrations (contains integration credentials; logins are never included).
+  language:
+    name: Language
+    description: Language of the panel and the report. "auto" follows the Home Assistant language.

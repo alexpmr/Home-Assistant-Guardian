@@ -82,7 +82,7 @@ def test_yaml_config_documents_includes_and_redacts():
     assert paths[0] == "configuration.yaml"
     assert "packages/piscina.yaml" in paths and "automations.yaml" in paths
     assert "secrets.yaml" not in paths
-    assert y["packages"]["piscina"] == ["input_boolean", "template"]
+    assert y["packages"]["piscina"] == ["automation", "input_boolean", "template"]
     assert {"domain": "automation", "source": "!include automations.yaml"} in y["domains"]
     main = next(f for f in y["files"] if f["path"] == "configuration.yaml")
     assert "minhasenha123" not in main["content"] and REDACTED in main["content"]
@@ -103,7 +103,7 @@ def test_reports_written(snapshot, tmp_path):
         assert text in md and text in html
     assert "minhasenha123" not in md + html
     assert html.startswith("<!doctype html>")
-    assert out["result"]["inventory"]["totals"]["automações"] == 4
+    assert out["result"]["inventory"]["totals"]["automações"] == 7
     assert list((tmp_path / "history").glob("guardian-*.md"))
 
 
@@ -250,7 +250,7 @@ def test_every_finding_has_fix_path(result):
             continue
         assert f["actions"] or f["links"], f["title"]
     auto = _finding(result, "nunca disparada")
-    assert any(h.startswith("/config/automation/edit/") for h in auto["item_links"].values())
+    assert not auto["item_links"]          # 'Alerta porta aberta' não está no automations.yaml: editor não abre
     offline = _finding(result, "dispositivo(s) offline")
     assert all(h.startswith("/config/devices/device/") for h in offline["item_links"].values())
     orphans = _finding(result, "entidade(s) órfã(s)")
@@ -277,3 +277,42 @@ def test_panel_scripts_are_valid(snapshot, tmp_path):
     out = write_reports(snapshot, {"output_dir": str(tmp_path)})
     html = (tmp_path / "guardian-report.html").read_text(encoding="utf-8")
     assert 'class="ha"' in html and 'target="_top"' in html
+
+
+def test_unavailable_automations_explained(result):
+    broken = _finding(result, "com erro de configuração")
+    assert broken["title"].startswith("2 ")
+    det = broken["item_details"]
+    portao = det["Portão noturno (automation.portao_noturno)"]
+    assert "Unknown device" in portao["error"] and "dispositivo" in portao["what"] and portao["file"] == "automations.yaml"
+    assert broken["item_links"]["Portão noturno (automation.portao_noturno)"] == "/config/automation/edit/1700000000009"
+    piscina = det["Piscina liga bomba (automation.piscina_liga_bomba)"]
+    assert "extra keys" in piscina["error"] and piscina["file"] == "packages/piscina.yaml" and piscina["line"]
+    assert "plataform" in piscina["snippet"] and "não é editável" in piscina["fix"]
+    assert "Piscina liga bomba (automation.piscina_liga_bomba)" not in broken["item_links"]
+    orphans = _finding(result, "não existem mais")
+    assert orphans["items"] == ["Velha apagada (automation.velha_apagada)"]
+    assert orphans["actions"][0]["payload"]["entity_id"] == "automation.velha_apagada"
+
+
+def test_duplicate_automation_ids(result):
+    f = _finding(result, "id(s) de automação duplicado(s)")
+    assert "1700000000001" in f["items"][0] and "Varanda cópia" in f["items"][0]
+    assert any(g["pattern"] == "duplicate_id" for g in result["inventory"]["logs"]["groups"])
+
+
+def test_english_report(snapshot, tmp_path):
+    from guardian import i18n
+    assert i18n.resolve("auto", "en-GB") == "en" and i18n.resolve("auto", "pt-BR") == "pt-BR" and i18n.resolve("en", "pt") == "en"
+    out = write_reports(snapshot, {"output_dir": str(tmp_path), "language": "en"})
+    html = (tmp_path / "guardian-report.html").read_text(encoding="utf-8")
+    md = (tmp_path / "guardian-report.md").read_text(encoding="utf-8")
+    for text in ("Executive summary", "Diagnostics: problems and recommendations", "Log analysis", "Export PDF",
+                 "automation(s) with configuration errors", "automation(s) that no longer exist", "What to do"):
+        assert text in html, text
+    for pt in ("Resumo executivo", "Exportar PDF", "com erro de configuração", "O que fazer", "Como corrigir"):
+        assert pt not in html and pt not in md, pt
+    assert '<html lang="en">' in html
+    titles = [f["title"] for f in out["result"]["findings"]]
+    assert not [t for t in titles if any(w in t for w in ("ção", "ões", " sem ", " com "))], titles
+    i18n.set_lang("pt-BR")

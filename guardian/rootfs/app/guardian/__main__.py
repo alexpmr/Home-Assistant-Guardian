@@ -13,6 +13,8 @@ from typing import Any
 from aiohttp import web
 
 from .analyzer import Analyzer, Options
+from . import i18n
+from .i18n import tr
 from .report import THEME_JS, build_document, render_html, render_markdown
 
 _LOGGER = logging.getLogger("guardian")
@@ -23,7 +25,7 @@ DEFAULTS: dict[str, Any] = {
     "scan_on_start": True, "scan_interval_hours": 24, "output_dir": "/share/guardian",
     "unused_automation_days": 90, "battery_threshold": 20, "backup_max_age_days": 7,
     "include_entity_list": True, "include_automation_details": True, "log_lines": 2000,
-    "zip_include_secrets": False, "zip_include_storage": False,
+    "zip_include_secrets": False, "zip_include_storage": False, "language": "auto",
 }
 
 
@@ -36,8 +38,10 @@ def load_options(path: str | None) -> dict[str, Any]:
 
 
 def write_reports(snapshot: dict[str, Any], opts: dict[str, Any]) -> dict[str, Any]:
-    result = Analyzer(snapshot, Options.from_dict(opts)).run()
-    doc = build_document(result, opts)
+    lang = i18n.resolve(opts.get("language"), (snapshot.get("config") or {}).get("language"))
+    i18n.set_lang(lang)
+    result = i18n.translate_result(Analyzer(snapshot, Options.from_dict(opts)).run(), lang)
+    doc = i18n.translate_doc(build_document(result, opts), lang)
     out = Path(opts["output_dir"])
     out.mkdir(parents=True, exist_ok=True)
     md = render_markdown(doc)
@@ -98,16 +102,23 @@ class GuardianApp:
             raise web.HTTPForbidden(text="Acesso permitido somente pelo Ingress do Home Assistant.")
         return await handler(request)
 
+    def lang(self, request: web.Request | None = None) -> str:
+        if self.doc and self.doc.get("lang"):
+            return self.doc["lang"]
+        return i18n.resolve(self.opts.get("language"), None,
+                            request.headers.get("Accept-Language") if request is not None else None)
+
     async def index(self, request: web.Request) -> web.Response:
-        actions = ('<div class="actions"><button data-rescan>🔄 Processar novamente</button>'
-                   '<a href="download/md">Baixar Markdown</a><a href="download/html">Baixar HTML</a>'
-                   '<a href="download/json">Baixar dados (JSON)</a>'
-                   '<a href="download/zip">Baixar ZIP da configuração</a></div>')
+        i18n.set_lang(self.lang(request))
+        actions = (f'<div class="actions"><button data-rescan>🔄 {tr("Processar novamente")}</button>'
+                   f'<a href="download/md">{tr("Baixar Markdown")}</a><a href="download/html">{tr("Baixar HTML")}</a>'
+                   f'<a href="download/json">{tr("Baixar dados (JSON)")}</a>'
+                   f'<a href="download/zip">{tr("Baixar ZIP da configuração")}</a></div>')
         if self.scanning and self.doc is None:
             return web.Response(content_type="text/html", text=_simple_page(
-                "Varredura em andamento… esta página atualiza sozinha.", refresh=True))
+                tr("Varredura em andamento… esta página atualiza sozinha."), refresh=True))
         if self.doc is None:
-            msg = f"Nenhum relatório ainda. {('Erro: ' + self.last_error) if self.last_error else ''}"
+            msg = tr("Nenhum relatório ainda. {}".format(("Erro: " + self.last_error) if self.last_error else ""))
             return web.Response(content_type="text/html", text=_simple_page(msg, button=True))
         return web.Response(content_type="text/html", text=render_html(self.doc, actions, live=True))
 
@@ -115,8 +126,9 @@ class GuardianApp:
         if not self.scanning:
             self.scanning = True  # já aparece em /status antes de a tarefa começar
             self._task = asyncio.create_task(self.scan())
+        i18n.set_lang(self.lang(request))
         return web.Response(content_type="text/html", text=_simple_page(
-            "Varredura iniciada. Esta página volta ao relatório quando terminar.", refresh=True))
+            tr("Varredura iniciada. Esta página volta ao relatório quando terminar."), refresh=True))
 
     async def download(self, request: web.Request) -> web.StreamResponse:
         files = {"md": "guardian-report.md", "html": "guardian-report.html", "json": "guardian-snapshot.json"}
@@ -130,15 +142,16 @@ class GuardianApp:
         from .actions import execute
         from .collector import DEFAULT_SUPERVISOR_URL, find_token
 
+        i18n.set_lang(self.lang(request))
         action = self.actions.get(request.match_info["id"])
         if action is None:
-            return web.json_response({"ok": False, "message": "Ação desconhecida ou desatualizada. Clique em Processar novamente."}, status=404)
+            return web.json_response({"ok": False, "message": tr("Ação desconhecida ou desatualizada. Clique em Processar novamente.")}, status=404)
         try:
             body = await request.json()
         except Exception:  # noqa: BLE001
             body = {}
         if action["destructive"] and body.get("confirm") is not True:
-            return web.json_response({"ok": False, "message": "Ação destrutiva exige confirmação."}, status=400)
+            return web.json_response({"ok": False, "message": tr("Ação destrutiva exige confirmação.")}, status=400)
         _LOGGER.info("Executando ação: %s", action["label"])
         try:
             res = await execute(action, find_token(), os.environ.get("GUARDIAN_SUPERVISOR_URL", DEFAULT_SUPERVISOR_URL))
@@ -146,7 +159,7 @@ class GuardianApp:
             _LOGGER.exception("Ação falhou: %s", action["label"])
             return web.json_response({"ok": False, "message": str(err)}, status=500)
         _LOGGER.info("Ação %s: %s", action["label"], res["message"])
-        return web.json_response({"ok": res["ok"], "message": f"{action['label']}: {res['message']}"},
+        return web.json_response({"ok": res["ok"], "message": f"{action['label']}: {tr(res['message'])}"},
                                  status=200 if res["ok"] else 502)
 
     async def download_zip(self, request: web.Request) -> web.Response:
@@ -166,8 +179,8 @@ class GuardianApp:
 def _simple_page(message: str, refresh: bool = False, button: bool = False) -> str:
     script = ("<script>setInterval(async()=>{const r=await fetch('status');const s=await r.json();"
               "if(!s.scanning)location.href='./'},3000)</script>") if refresh else ""
-    btn = '<form method="post" action="scan"><button type="submit">Processar agora</button></form>' if button else ""
-    return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Guardian</title>'
+    btn = f'<form method="post" action="scan"><button type="submit">{tr("Processar agora")}</button></form>' if button else ""
+    return (f'<!doctype html><html lang="{i18n.CURRENT}"><head><meta charset="utf-8"><title>Guardian</title>'
             f'<style>body{{font:16px system-ui;display:grid;place-items:center;min-height:90vh;background:var(--bg,#f6f7f9);color:var(--fg,#1c2330)}}'
             f'@media (prefers-color-scheme:dark){{body{{background:#11151b;color:#e6e9ee}}}}button{{font:inherit;padding:8px 16px}}</style>'
             f'<style>:root[data-theme=dark] body{{background:#11151b;color:#e6e9ee}}</style><script>{THEME_JS}</script>'

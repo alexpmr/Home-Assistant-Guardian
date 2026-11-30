@@ -1,5 +1,7 @@
 # Guardian
 
+*[English below](#english)*
+
 O Guardian varre toda a sua instalação do Home Assistant e gera uma **documentação completa e profissional**,
 com diagnóstico de problemas e sugestões de melhoria.
 
@@ -24,7 +26,10 @@ com diagnóstico de problemas e sugestões de melhoria.
 - Integrações com falha, desativadas ou ignoradas; integrações personalizadas
 - Dispositivos offline e sem área; entidades indisponíveis, órfãs e com nome duplicado
 - Baterias baixas
-- Automações com erro, desligadas, nunca disparadas, paradas há muito tempo, sem `id`, sem descrição,
+- Automações indisponíveis: separa as que têm **erro de configuração** (com o erro exato, arquivo, linha, trecho YAML
+  e o que fazer) das **órfãs** (a automação não existe mais e só a entidade ficou no registro, com botão para remover)
+- IDs de automação duplicados (o HA ignora uma delas sem avisar)
+- Automações desligadas, nunca disparadas, paradas há muito tempo, sem `id`, sem descrição,
   com gatilhos de dispositivo e **referenciando entidades que não existem**
 - Scripts com erro ou referências quebradas
 - Atualizações pendentes (Core, add-ons, integrações)
@@ -85,8 +90,40 @@ interface, na linha de comando (`ha ...`) ou em YAML.
 | `log_lines` | `2000` | Linhas recentes lidas de cada log |
 | `zip_include_secrets` | `false` | Inclui `secrets.yaml` no ZIP |
 | `zip_include_storage` | `false` | Inclui `.storage` no ZIP (tem credenciais de integrações) |
+| `language` | `auto` | Idioma do painel e do relatório: `auto` (segue o HA), `pt-BR` ou `en` |
 
 ## Permissões
 
 O add-on usa `homeassistant_api`, `hassio_api` com papel `manager` (necessário para ler logs, add-ons e backups)
 e monta a pasta de configuração **somente leitura**. Ele só altera algo quando você clica num botão de correção.
+
+---
+
+## English
+
+Guardian scans your whole Home Assistant installation and produces complete, professional documentation with a
+diagnosis of problems and improvement suggestions. The panel and the report follow the Home Assistant language
+(option `language`: `auto`, `pt-BR` or `en`).
+
+**What it documents:** system, integrations, areas, devices, entities, automations, scripts, scenes, add-ons,
+dashboards, HACS, log analysis and the YAML configuration (`configuration.yaml` plus every `!include` and package).
+
+**What it checks:** failed or unused integrations, offline devices, orphaned entities, low batteries, automations
+with configuration errors (exact error, file, line and what to do) versus orphaned automations (only the entity is
+left), duplicate automation ids, missing entity references, pending updates, backups, repairs, log errors with what
+to do for each one, disk and database, plain-text secrets in YAML.
+
+**Fixing from the panel:** problems with an automatic fix show buttons (🔧 simple action, 🗑️ destructive action:
+first click asks for confirmation, second click runs it). The others link (↪) to the Home Assistant screen where they
+are fixed. After fixing, click **Scan again**.
+
+**Export:** "Export PDF" (browser print) and "Download configuration ZIP" (YAML, packages, blueprints, themes and the
+report; never the database, logs, media or login credentials).
+
+**Privacy:** everything runs locally. The contents of `secrets.yaml` are never read, and plain-text passwords, tokens
+and the home location are hidden in the report.
+
+**Files:** `/share/guardian/` (`guardian-report.md`, `guardian-report.html`, JSON data and `history/`).
+
+**Empty "Guardian / No / OK" dialog:** that is Home Assistant asking whether to start the add-on when you open the
+panel while it is stopped (for example right after an update). Click **OK**.
