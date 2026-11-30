@@ -1,6 +1,6 @@
 # Documentação do Home Assistant — Casa do Alex
 
-_Gerado em 30/11/2026 16:44 · Nota de saúde: **25/100**_
+_Gerado em 30/11/2026 19:27 · Nota de saúde: **25/100**_
 
 ## Sumário
 
@@ -24,7 +24,7 @@ _Gerado em 30/11/2026 16:44 · Nota de saúde: **25/100**_
 
 ## 1. Resumo executivo
 
-Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 16:44. Ele descreve a instalação como ela está agora e lista problemas encontrados e recomendações.
+Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 19:27. Ele descreve a instalação como ela está agora e lista problemas encontrados e recomendações.
 
 | Campo | Valor |
 |---|---|
@@ -136,7 +136,7 @@ Duas configurações (automações, sensores template etc.) usam o mesmo id/uniq
 
 - [core] automation: Platform automation does not generate unique IDs. ID 1700000000001 already exists - ignoring automation.varanda_copia (1x)
 
-> 💡 Procure o id citado na mensagem nos seus YAML (automations.yaml, packages, configuration.yaml) e troque um deles por um valor único. Depois recarregue a configuração.
+> 💡 Procure o id citado na mensagem nos seus YAML (automations.yaml, packages, configuration.yaml) e troque um deles por um valor único. Depois recarregue a configuração. Se o arquivo tiver linhas '- *id001', são cópias da mesma automação criadas por âncora YAML: apague essas linhas.
 
 🔗 Abrir integração automation (`/config/integrations/integration/automation`) · [Documentação de automation](https://www.home-assistant.io/integrations/automation/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22) · Abrir Logs (`/config/logs`)
 
@@ -163,6 +163,8 @@ A automação não carrega e fica indisponível.
 ### Crítico · Integrações: 1 integração(ões) com falha
 
 - Tuya [tuya]: tentando novamente — Timeout ao conectar na nuvem
+  - O HA não alcança o dispositivo ou serviço.
+  - **O que fazer:** Confira se está ligado e na rede e se o IP não mudou (reserve IP fixo no roteador). Depois recarregue.
 
 > 💡 Verifique credenciais/rede do dispositivo ou recarregue a integração.
 
@@ -186,17 +188,17 @@ A integração não conseguiu iniciar; as entidades dela ficam indisponíveis.
 
 - Recarregar Tuya [tuya]: `Configurações > Dispositivos e serviços > Tuya [tuya] > ⋮ > Recarregar`
 
-### Crítico · Reparos: [automation] validation_failed_schema
+### Crítico · Reparos: [automation] Validation failed schema (1)
 
-entity_id=automation.portao_noturno, name=Portão noturno, error=Unknown device 'a1b2c3', edit=/config/automation/edit/1700000000009
+- Portão noturno — entity_id: automation.portao_noturno, error: Unknown device 'a1b2c3'
 
-> 💡 Abra Configurações > Reparos para resolver.
+> 💡 Abra Configurações > Reparos: cada item explica o problema e como resolver.
 
 🔗 Abrir Reparos (`/config/repairs`)
 
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
-- Ignorar reparo validation_failed_schema: `Configurações > Reparos > ⋮ > Ignorar`
+- Ignorar reparo automation.portao_noturno_validation_failed_schema: `Configurações > Reparos > ⋮ > Ignorar`
 
 ### Crítico · Sistema: Falta de memória (1x no log)
 
@@ -319,17 +321,17 @@ A integração não alcança o dispositivo ou serviço na rede/internet.
 
 - Recarregar Tuya [tuya]: `Configurações > Dispositivos e serviços > Tuya [tuya] > ⋮ > Recarregar`
 
-### Alerta · Reparos: [homeassistant] deprecated_yaml
+### Alerta · Reparos: [homeassistant] Configuração YAML obsoleta (1)
 
-integration=mqtt_statestream
+- mqtt_statestream
 
-> 💡 Mais informações: https://www.home-assistant.io/integrations/mqtt_statestream
+> 💡 Migre a integração para a interface e remova o bloco do YAML.
 
-🔗 Abrir Reparos (`/config/repairs`)
+🔗 Resolver no HA (`/config/integrations/dashboard`) · Abrir Reparos (`/config/repairs`)
 
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
-- Ignorar reparo deprecated_yaml: `Configurações > Reparos > ⋮ > Ignorar`
+- Ignorar reparo deprecated_yaml_mqtt_statestream: `Configurações > Reparos > ⋮ > Ignorar`
 
 ### Alerta · Segurança: Tentativas de login inválidas (2x no log)
 
@@ -846,7 +848,7 @@ TimeoutError
 
 Duas configurações (automações, sensores template etc.) usam o mesmo id/unique_id. O HA carrega a primeira e ignora a outra a cada início.
 
-**Como corrigir:** Procure o id citado na mensagem nos seus YAML (automations.yaml, packages, configuration.yaml) e troque um deles por um valor único. Depois recarregue a configuração.
+**Como corrigir:** Procure o id citado na mensagem nos seus YAML (automations.yaml, packages, configuration.yaml) e troque um deles por um valor único. Depois recarregue a configuração. Se o arquivo tiver linhas '- *id001', são cópias da mesma automação criadas por âncora YAML: apague essas linhas.
 
 🔗 Abrir integração automation (`/config/integrations/integration/automation`) · [Documentação de automation](https://www.home-assistant.io/integrations/automation/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22)
 

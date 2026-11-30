@@ -217,6 +217,18 @@ class Collector:
                 snap["hacs"] = await ws.call("hacs/repositories/list")
             except Exception as err:  # noqa: BLE001 - HACS pode não estar instalado
                 snap["errors"]["opcional:hacs"] = str(err)
+            # Opcionais: validação de estatísticas, pipelines do Assist e lista de ações (para checar painéis)
+            for key, cmd in (("statistics_issues", "recorder/validate_statistics"),
+                             ("assist_pipelines", "assist_pipeline/pipeline/list"),
+                             ("services", "get_services")):
+                try:
+                    snap[key] = await ws.call(cmd)
+                except Exception as err:  # noqa: BLE001
+                    snap["errors"][f"opcional:{key}"] = str(err)
+            try:  # backups com os locais (agentes) de cada um: local, NAS, Home Assistant Cloud...
+                snap["backup_info"] = await ws.call("backup/info")
+            except Exception as err:  # noqa: BLE001 - HA antigo sem a integração backup nova
+                snap["errors"]["opcional:backup_info"] = str(err)
 
             states = snap.get("states") or []
             snap["automation_configs"] = await self._fetch_configs(ws, states, "automation", snap)
@@ -271,6 +283,21 @@ class Collector:
             d for d in os.listdir(custom)
             if os.path.isdir(os.path.join(custom, d)) and not d.startswith(("_", "."))
         ) if os.path.isdir(custom) else []
+        # Arquivos em www/ ficam públicos em /local/ (sem login): lista nomes e tamanhos
+        www = os.path.join(self.config_dir, "www")
+        public: list[dict[str, Any]] = []
+        if os.path.isdir(www):
+            for dirpath, dirnames, filenames in os.walk(www):
+                dirnames[:] = [d for d in dirnames if not d.startswith(".") and d != "community"]
+                for fn in filenames:
+                    p = os.path.join(dirpath, fn)
+                    try:
+                        public.append({"path": os.path.relpath(p, www).replace(os.sep, "/"), "size": os.path.getsize(p)})
+                    except OSError:
+                        continue
+                    if len(public) >= 2000:
+                        break
+        info["www"] = public
         try:
             info["yaml"] = read_config(self.config_dir)
         except Exception as err:  # noqa: BLE001

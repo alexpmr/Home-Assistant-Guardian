@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.0
+Falsos alarmes corrigidos:
+- Descobertas ignoradas não contam mais como "integrações com falha" (só aparecem em "descobertas ignoradas").
+- Backups guardados no Home Assistant Cloud (ou em outro local) são reconhecidos; o aviso "apenas no próprio
+  dispositivo" só aparece quando é verdade.
+- Automação repetida por âncora YAML (`- &id001` / `- *id001`) agora é diagnosticada como tal, com as linhas exatas
+  a apagar, em vez de "duas configurações com o mesmo id".
+
+Novidades:
+- Reparos agrupados por causa (ex.: 26 reparos do Spook viram poucos achados), sem derrubar a nota à toa.
+- Erros de template mostram a origem: o painel/cartão ou o arquivo YAML onde está o template.
+- Integração personalizada instalada e não configurada (pasta em custom_components sem uso).
+- Arquivos públicos em /local que parecem inventário, relatório ou backup (acessíveis sem login).
+- Estatísticas de longo prazo órfãs ou com problema (ex.: sensor sem state_class), com botão para limpar.
+- Integração com falha: explica a causa provável (versão incompatível, autenticação, rede) e o que atualizar.
+- Assistentes de voz com agente de conversa inexistente; painéis com entidades ou ações que não existem.
+- Comparação com a varredura anterior: o que é novo e o que foi resolvido, com selo "novo" nos achados.
+
 ## 0.5.0
 - Automações indisponíveis: agora o Guardian separa as que têm erro de configuração das **órfãs** (a automação não
   existe mais e só a entidade ficou no registro, com estado restaurado). Antes as órfãs apareciam como "erro de

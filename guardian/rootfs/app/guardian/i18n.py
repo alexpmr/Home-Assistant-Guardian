@@ -372,6 +372,69 @@ EXACT: dict[str, str] = {
     "sequência": "sequence", "habilitado (sem opções)": "enabled (no options)", "(diretório)": "(directory)",
     "Home Assistant OS": "Home Assistant OS",
     "Visão geral (padrão)": "Overview (default)",
+    # 0.6.0
+    "Assist": "Assist", "Painéis": "Dashboards", "Resolver no HA": "Fix in Home Assistant", "Abrir painel": "Open dashboard",
+    "novo": "new", "Novo": "New", "Resolvido": "Resolved", "Nada mudou nos achados.": "No changes in the findings.",
+    "Blueprints sem uso": "Unused blueprints", "Apague os blueprints que nenhuma automação/script usa.": "Delete the blueprints no automation/script uses.",
+    "Automações citam entidades inexistentes": "Automations reference missing entities",
+    "Abra cada automação e troque as entidades citadas.": "Open each automation and replace the entities mentioned.",
+    "Scripts citam entidades inexistentes": "Scripts reference missing entities",
+    "Abra cada script e troque as entidades citadas.": "Open each script and replace the entities mentioned.",
+    "Painéis citam entidades inexistentes": "Dashboards reference missing entities",
+    "Edite o painel e troque ou remova os cards dessas entidades.": "Edit the dashboard and replace or remove those entities' cards.",
+    "Repositórios removidos do catálogo do HACS": "Repositories removed from the HACS catalog",
+    "O autor tirou o repositório do HACS: procure um substituto e remova-o.": "The author removed the repository from HACS: find a replacement and remove it.",
+    "Arquivos públicos em /local": "Public files in /local",
+    "Mova para fora da pasta www o que não precisa ser público.": "Move anything that doesn't need to be public out of the www folder.",
+    "Migre a integração para a interface e remova o bloco do YAML.": "Migrate the integration to the UI and remove the YAML block.",
+    "Abra Configurações > Reparos: cada item explica o problema e como resolver.": "Open Settings > Repairs: each item explains the problem and how to fix it.",
+    "A pasta existe em custom_components, mas a integração não tem configuração nem está carregada.":
+        "The folder exists in custom_components, but the integration has no configuration and is not loaded.",
+    "Integrações personalizadas sem uso deixam o boot mais lento e podem quebrar em atualizações.":
+        "Unused custom integrations slow down startup and may break on updates.",
+    "Qualquer pessoa que alcance o HA (ou o endereço externo) baixa esses arquivos sem senha.":
+        "Anyone who can reach Home Assistant (or its external address) can download these files without a password.",
+    "Tudo que está em config/www fica acessível em http://seu-ha/local/... sem login. Este arquivo parece conter dados da casa (inventário, relatório, configuração ou backup).":
+        "Everything in config/www is available at http://your-ha/local/... without login. This file seems to contain "
+        "data about the home (inventory, report, configuration or backup).",
+    "A entidade não é mais gravada (excluída do recorder).": "The entity is no longer recorded (excluded from the recorder).",
+    "A entidade está excluída do recorder, então não gera estatísticas.": "The entity is excluded from the recorder, so it has no statistics.",
+    "A entidade não existe mais, mas o histórico de longo prazo dela ficou no banco.": "The entity no longer exists, but its long-term history is still in the database.",
+    "O sensor perdeu o state_class: as estatísticas de longo prazo pararam.": "The sensor lost its state_class: long-term statistics stopped.",
+    "A unidade do sensor mudou e não bate com as estatísticas antigas.": "The sensor's unit changed and doesn't match the old statistics.",
+    "O tipo de média do sensor mudou.": "The sensor's mean type changed.",
+    "Se o sensor foi removido ou não precisa de histórico longo, limpe as estatísticas. Se deveria ter, adicione state_class (measurement/total/total_increasing) ao sensor.":
+        "If the sensor was removed or doesn't need long-term history, clear its statistics. If it should have them, add "
+        "state_class (measurement/total/total_increasing) to the sensor.",
+    "Corrija em Ferramentas do desenvolvedor > Estatísticas (botão 'Corrigir').": "Fix it in Developer tools > Statistics ('Fix' button).",
+    "Ferramentas do desenvolvedor > Estatísticas > Corrigir problema > Apagar": "Developer tools > Statistics > Fix issue > Delete",
+    "Apagar o histórico de longo prazo dessas entidades? Não dá para desfazer.": "Delete the long-term history of these entities? This can't be undone.",
+    "Abrir Ferramentas > Estatísticas": "Open Developer tools > Statistics",
+    "Estatísticas órfãs ocupam espaço e poluem os gráficos de energia e histórico.": "Orphaned statistics take up space and clutter energy and history graphs.",
+    "Versão incompatível entre a integração e o dispositivo/serviço.": "Version mismatch between the integration and the device/service.",
+    "Atualize o lado mais antigo: o app/serviço no dispositivo (ex.: System Bridge no PC, firmware) ou a integração (atualização do HA/HACS). Depois recarregue.":
+        "Update the older side: the app/service on the device (e.g. System Bridge on the PC, firmware) or the integration "
+        "(Home Assistant/HACS update). Then reload.",
+    "Credenciais recusadas.": "Credentials rejected.",
+    "Use 'Reconfigurar'/'Reautenticar' na integração e informe a senha ou token novos.": "Use 'Reconfigure'/'Re-authenticate' on the integration and enter the new password or token.",
+    "O HA não alcança o dispositivo ou serviço.": "Home Assistant can't reach the device or service.",
+    "Confira se está ligado e na rede e se o IP não mudou (reserve IP fixo no roteador). Depois recarregue.":
+        "Check that it is on and on the network and that its IP did not change (reserve a fixed IP on the router). Then reload.",
+    "A integração não ficou pronta e o HA está tentando de novo.": "The integration did not become ready and Home Assistant is retrying.",
+    "Verifique se o dispositivo/serviço está ligado e acessível; veja o erro na página da integração.": "Check that the device/service is on and reachable; see the error on the integration page.",
+    "A integração não carregou.": "The integration did not load.",
+    "Abra a integração para ver o erro; recarregue ou reconfigure.": "Open the integration to see the error; reload or reconfigure it.",
+    "Abrir Assistentes de voz": "Open Voice assistants",
+    "Abra o assistente e escolha um agente de conversa que exista (ex.: Home Assistant).": "Open the assistant and pick a conversation agent that exists (e.g. Home Assistant).",
+    "Edite o painel e troque ou remova os cards dessas entidades (aparecem como 'Entidade não encontrada').":
+        "Edit the dashboard and replace or remove those entities' cards (they show 'Entity not found').",
+    "O botão não faz nada ao ser tocado. Troque a ação por uma existente ou remova o botão.": "The button does nothing when tapped. Replace the action with an existing one or remove the button.",
+    "Cópias criadas por âncoras YAML, não automações diferentes com o mesmo id.": "Copies created by YAML anchors, not different automations with the same id.",
+    "Procure o id citado na mensagem nos seus YAML (automations.yaml, packages, configuration.yaml) e troque um deles por um valor único. Depois recarregue a configuração. Se o arquivo tiver linhas '- *id001', são cópias da mesma automação criadas por âncora YAML: apague essas linhas.":
+        "Search for the id from the message in your YAML (automations.yaml, packages, configuration.yaml) and change one of "
+        "them to a unique value. Then reload the configuration. If the file has '- *id001' lines, they are copies of the "
+        "same automation created by a YAML anchor: delete those lines.",
+
     # painel e páginas simples
     "Processar novamente": "Scan again", "Processar agora": "Scan now", "Exportar PDF": "Export PDF",
     "Baixar Markdown": "Download Markdown", "Baixar HTML": "Download HTML", "Baixar dados (JSON)": "Download data (JSON)",
@@ -455,6 +518,31 @@ TEMPLATES: list[tuple[str, str]] = [
     ("Painéis ({})", "Dashboards ({})"), ("Dispositivos ({})", "Devices ({})"), ("Entidades ({})", "Entities ({})"),
     ("Scripts ({})", "Scripts ({})"), ("Cenas ({})", "Scenes ({})"), ("Add-ons ({})", "Add-ons ({})"), ("HACS ({})", "HACS ({})"),
     ("{} item(ns)", "{} item(s)"),
+    # 0.6.0
+    ("[{}] {} ({})", "[{}] {} ({})"),
+    ("{} Origem: {}.", "{} Source: {}."), ("painel '{}'", "dashboard '{}'"), ("{}, linha {}", "{}, line {}"),
+    ("{} integração(ões) personalizada(s) instalada(s) e não configurada(s)", "{} custom integration(s) installed but not configured"),
+    ("Se não vai usar, remova pelo HACS ({}) e reinicie o HA.", "If you won't use it, remove it in HACS ({}) and restart Home Assistant."),
+    ("Se não vai usar, apague a pasta /config/custom_components/{} e reinicie o HA. Se vai usar, adicione em Configurações > Dispositivos e serviços.",
+     "If you won't use it, delete the folder /config/custom_components/{} and restart Home Assistant. If you will, add it "
+     "in Settings > Devices & services."),
+    ("{} arquivo(s) público(s) em /local com dados da casa", "{} public file(s) in /local with home data"),
+    ("Mova o arquivo para fora de www (por exemplo para /share) ou apague-o: www/{}.", "Move the file out of www (for example to /share) or delete it: www/{}."),
+    ("Problema nas estatísticas ({}).", "Statistics issue ({})."),
+    ("Limpar estatísticas de {} entidade(s)", "Clear statistics of {} entity(ies)"),
+    ("{} problema(s) nas estatísticas de longo prazo", "{} long-term statistics issue(s)"),
+    ("{} assistente(s) de voz com agente de conversa inexistente", "{} voice assistant(s) with a missing conversation agent"),
+    ("{} entidade(s) inexistente(s) em painéis", "{} missing entity(ies) in dashboards"),
+    ("{} ação(ões) inexistente(s) em botões de painéis", "{} missing action(s) in dashboard buttons"),
+    ("{} item(ns) repetido(s) por âncora YAML (*id)", "{} item(s) repeated by YAML anchor (*id)"),
+    ("{} ({}:{}) repetida {}x por *{}", "{} ({}:{}) repeated {}x by *{}"),
+    ("O arquivo tem a âncora '&{}' e {} linha(s) '- *{}', que criam cópias idênticas do mesmo item (mesmo id). O HA carrega um e ignora as cópias, avisando no log que o id já existe.",
+     "The file has the anchor '&{}' and {} '- *{}' line(s), which create identical copies of the same item (same id). "
+     "Home Assistant loads one and ignores the copies, logging that the id already exists."),
+    ("Apague as linhas {} ('- *{}') de {} e tire o '&{}' da linha {}. Depois recarregue as automações/scripts.",
+     "Delete lines {} ('- *{}') from {} and remove the '&{}' on line {}. Then reload automations/scripts."),
+    ("Desde a última varredura ({}, nota {})", "Since the last scan ({}, score {})"),
+
     ("{} (desativada)", "{} (disabled)"), ("{} (card do painel) {}", "{} (dashboard card) {}"),
     ("{} (integração) {}", "{} (integration) {}"), ("{} (card do painel)", "{} (dashboard card)"),
     ("{} (integração)", "{} (integration)"), ("Gerado em {}", "Generated on {}"), ("Nota de saúde {}/100", "Health score {}/100"),
@@ -518,6 +606,16 @@ def _compile(pt: str) -> re.Pattern:
 _COMPILED = sorted(((_compile(pt), en, len(re.sub(r"\{\d?\}", "", pt))) for pt, en in TEMPLATES), key=lambda t: -t[2])
 
 
+def _balanced(g: str) -> bool:
+    """Evita que um modelo engula parte de outro, ex.: 'Falhas de conexão (tuya) (48x no log)'."""
+    depth = 0
+    for ch in g:
+        depth += (ch == "(") - (ch == ")")
+        if depth < 0:
+            return False
+    return depth == 0
+
+
 def tr(text: Any, lang: str | None = None) -> Any:
     """Traduz um texto do pt-BR para o idioma pedido (ou o atual)."""
     lang = lang or CURRENT
@@ -527,7 +625,7 @@ def tr(text: Any, lang: str | None = None) -> Any:
         return EXACT[text]
     for rx, en, _ in _COMPILED:
         m = rx.match(text)
-        if m:
+        if m and all(_balanced(g) for g in m.groups()):
             return en.format(*(tr(g, lang) for g in m.groups()))
     return text
 
@@ -551,6 +649,9 @@ def translate_result(result: dict[str, Any], lang: str) -> dict[str, Any]:
                 a[k] = tr(a.get(k), lang)
         for link in f.get("links") or []:
             link["label"] = tr(link["label"], lang)
+    ch = result.get("changes") or {}
+    for k in ("new", "resolved"):
+        ch[k] = [[tr(c, lang), tr(t, lang)] for c, t in ch.get(k) or []]
     for g in ((result.get("inventory") or {}).get("logs") or {}).get("groups") or []:
         for k in ("title", "explanation", "fix", "category"):
             g[k] = tr(g.get(k), lang)
