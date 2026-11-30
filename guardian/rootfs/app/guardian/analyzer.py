@@ -7,6 +7,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
+from .logs import analyze_logs, from_system_log, parse_log_lines, signature
+
 SEVERITIES = ("critical", "warning", "suggestion", "info")
 SEVERITY_LABEL = {
     "critical": "Crítico",
@@ -134,6 +136,7 @@ class Analyzer:
         self.o = options or Options()
         self.now = now or _parse_dt(snapshot.get("collected_at")) or datetime.now(timezone.utc)
         self.findings: list[Finding] = []
+        self._log_analysis: dict[str, Any] | None = None
 
         self.states = {st["entity_id"]: st for st in snapshot.get("states") or []}
         self.entities = snapshot.get("entities") or []
@@ -434,20 +437,41 @@ class Analyzer:
             self.add("warning", "Backups", "Backups apenas no próprio dispositivo",
                      suggestion="Adicione um local externo (NAS, Google Drive, Home Assistant Cloud); se o disco falhar, perde tudo.")
 
+    def log_analysis(self) -> dict[str, Any]:
+        if self._log_analysis is None:
+            raw = self.s.get("logs") or {}
+            sources = {src: parse_log_lines(lines, src) for src, lines in raw.items()}
+            # system_log (estruturado, desde o último reinício) complementa o texto do Core sem contar em dobro
+            seen = {(e.logger, signature(e.message)) for e in sources.get("core", [])}
+            extra = [e for e in from_system_log(self.s.get("system_log") or [])
+                     if (e.logger, signature(e.message)) not in seen]
+            if extra:
+                sources["core"] = sources.get("core", []) + extra
+            self._log_analysis = analyze_logs(sources)
+        return self._log_analysis
+
     def check_logs(self) -> None:
-        entries = self.s.get("system_log") or []
-        errors = [e for e in entries if e.get("level") in ("ERROR", "CRITICAL")]
-        warnings = [e for e in entries if e.get("level") == "WARNING"]
-        def fmt(e: dict) -> str:
-            msg = e.get("message")
-            msg = (msg[0] if isinstance(msg, list) and msg else msg) or ""
-            return f"[{e.get('name')}] {str(msg)[:200]} (x{e.get('count', 1)})"
-        if errors:
-            self.add("warning", "Logs", f"{len(errors)} tipo(s) de erro no log do sistema",
-                     items=[fmt(e) for e in sorted(errors, key=lambda e: -e.get("count", 1))[:25]])
-        if len(warnings) > 10:
-            self.add("info", "Logs", f"{len(warnings)} tipo(s) de aviso no log",
-                     items=[fmt(e) for e in sorted(warnings, key=lambda e: -e.get("count", 1))[:10]])
+        groups = self.log_analysis()["groups"]
+        by_pattern: dict[str, list[dict]] = defaultdict(list)
+        unknown_errors = []
+        for g in groups:
+            if g["pattern"]:
+                by_pattern[g["pattern"]].append(g)
+            elif g["level"] in ("ERROR", "CRITICAL"):
+                unknown_errors.append(g)
+        for gs in by_pattern.values():
+            first = gs[0]
+            total = sum(g["count"] for g in gs)
+            comps = sorted({g["component"] or g["logger"] for g in gs})
+            title = first["title"] if len(gs) == 1 else f"{first['title'].split(' (')[0]} — {len(comps)} componente(s)"
+            self.add(first["severity"], first["category"], f"{title} ({total}x no log)",
+                     detail=first["explanation"], suggestion=first["fix"],
+                     items=[f"[{g['source']}] {g['component'] or g['logger']}: {g['example'][:220]} ({g['count']}x)" for g in gs[:20]])
+        if unknown_errors:
+            self.add("warning", "Logs", f"{len(unknown_errors)} tipo(s) de erro sem diagnóstico automático",
+                     detail="Erros que o Guardian ainda não reconhece. Veja a seção Análise de logs para os detalhes.",
+                     items=[f"[{g['source']}] {g['component'] or g['logger']}: {g['example'][:200]} ({g['count']}x)"
+                            for g in unknown_errors[:20]])
 
     def check_database(self) -> None:
         size = ((self.s.get("files") or {}).get("sizes") or {}).get("home-assistant_v2.db")
@@ -608,4 +632,5 @@ class Analyzer:
             "custom_components": (self.s.get("files") or {}).get("custom_components") or [],
             "file_sizes": (self.s.get("files") or {}).get("sizes") or {},
             "repairs": [i for i in self.s.get("repairs") or [] if not i.get("ignored")],
+            "logs": self.log_analysis(),
         }

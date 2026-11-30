@@ -13,7 +13,7 @@ from typing import Any
 from aiohttp import web
 
 from .analyzer import Analyzer, Options
-from .report import build_document, render_html, render_markdown
+from .report import THEME_JS, build_document, render_html, render_markdown
 
 _LOGGER = logging.getLogger("guardian")
 INGRESS_PROXY_IP = "172.30.32.2"
@@ -22,7 +22,7 @@ HISTORY_KEEP = 10
 DEFAULTS: dict[str, Any] = {
     "scan_on_start": True, "scan_interval_hours": 24, "output_dir": "/share/guardian",
     "unused_automation_days": 90, "battery_threshold": 20, "backup_max_age_days": 7,
-    "include_entity_list": True, "include_automation_details": True,
+    "include_entity_list": True, "include_automation_details": True, "log_lines": 2000,
 }
 
 
@@ -69,7 +69,8 @@ class GuardianApp:
             self.scanning = True
             try:
                 _LOGGER.info("Iniciando varredura…")
-                snapshot = await Collector(config_dir=os.environ.get("GUARDIAN_CONFIG_DIR", "/homeassistant")).collect()
+                snapshot = await Collector(config_dir=os.environ.get("GUARDIAN_CONFIG_DIR", "/homeassistant"),
+                                     log_lines=self.opts["log_lines"]).collect()
                 self.doc = (await asyncio.to_thread(write_reports, snapshot, self.opts))["doc"]
                 self.last_error = None
             except Exception as err:  # noqa: BLE001
@@ -130,8 +131,9 @@ def _simple_page(message: str, refresh: bool = False, button: bool = False) -> s
               "if(!s.scanning)location.href='./'},3000)</script>") if refresh else ""
     btn = '<form method="post" action="scan"><button type="submit">Varrer agora</button></form>' if button else ""
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Guardian</title>'
-            f'<style>body{{font:16px system-ui;display:grid;place-items:center;min-height:90vh;background:#f6f7f9;color:#1c2330}}'
+            f'<style>body{{font:16px system-ui;display:grid;place-items:center;min-height:90vh;background:var(--bg,#f6f7f9);color:var(--fg,#1c2330)}}'
             f'@media (prefers-color-scheme:dark){{body{{background:#11151b;color:#e6e9ee}}}}button{{font:inherit;padding:8px 16px}}</style>'
+            f'<style>:root[data-theme=dark] body{{background:#11151b;color:#e6e9ee}}</style><script>{THEME_JS}</script>'
             f'</head><body><div><h1>🛡️ Guardian</h1><p>{message}</p>{btn}</div>{script}</body></html>')
 
 

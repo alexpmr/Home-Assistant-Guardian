@@ -1,6 +1,6 @@
 # Documentação do Home Assistant — Casa do Alex
 
-_Gerado em 30/11/2026 12:00 · Nota de saúde: **59/100**_
+_Gerado em 30/11/2026 12:00 · Nota de saúde: **39/100**_
 
 ## Sumário
 
@@ -15,7 +15,8 @@ _Gerado em 30/11/2026 12:00 · Nota de saúde: **59/100**_
 9. [Scripts (1)](#scripts)
 10. [Cenas (1)](#cenas)
 11. [Add-ons (3)](#addons)
-12. [Configuração YAML](#yaml)
+12. [Análise de logs](#logs)
+13. [Configuração YAML](#yaml)
 
 <a id="resumo"></a>
 
@@ -25,11 +26,11 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 12:0
 
 | Campo | Valor |
 |---|---|
-| Nota de saúde | 59/100 |
-| Crítico | 2 |
-| Alerta | 10 |
-| Sugestão | 7 |
-| Informação | 3 |
+| Nota de saúde | 39/100 |
+| Crítico | 5 |
+| Alerta | 15 |
+| Sugestão | 8 |
+| Informação | 4 |
 
 | Item | Quantidade |
 |---|---|
@@ -46,13 +47,13 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 12:0
 ### Pontos de atenção prioritários
 
 - **Crítico** · Automações: 1 automação(ões) referenciam entidades inexistentes
+- **Crítico** · Automações: Ação (serviço) inexistente sendo chamada (1x no log)
 - **Crítico** · Integrações: 1 integração(ões) com falha
+- **Crítico** · Integrações: Falha ao iniciar integração tuya (1x no log)
+- **Crítico** · Sistema: Falta de memória (1x no log)
 - **Alerta** · Backups: Último backup há 12 dias
 - **Alerta** · Backups: Backups apenas no próprio dispositivo
-- **Alerta** · Baterias: 1 bateria(s) abaixo de 20%
-- **Alerta** · Dispositivos: 1 dispositivo(s) offline (todas as entidades indisponíveis)
-- **Alerta** · Entidades: 2 entidade(s) indisponível(is)
-- **Alerta** · Entidades: 1 entidade(s) órfã(s) (integração não fornece mais)
+- **Alerta** · Banco de dados: Banco de dados não foi fechado corretamente (1x no log)
 
 <a id="sistema"></a>
 
@@ -97,11 +98,35 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 12:0
 
 > 💡 Atualize os entity_id (provavelmente renomeados ou removidos).
 
+### Crítico · Automações: Ação (serviço) inexistente sendo chamada (1x no log)
+
+Uma automação/script chama uma ação que não existe (integração removida ou nome errado).
+
+- [core] automation: Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found (1x)
+
+> 💡 Corrija o nome da ação ou reinstale a integração que a fornece.
+
 ### Crítico · Integrações: 1 integração(ões) com falha
 
 - Tuya [tuya]: tentando novamente — Timeout ao conectar na nuvem
 
 > 💡 Verifique credenciais/rede do dispositivo ou recarregue a integração.
+
+### Crítico · Integrações: Falha ao iniciar integração tuya (1x no log)
+
+A integração não conseguiu iniciar; as entidades dela ficam indisponíveis.
+
+- [core] tuya: Error setting up entry Tuya for tuya (1x)
+
+> 💡 Abra Configurações > Dispositivos e serviços e veja o erro da integração. Confira credenciais, IP do dispositivo e conectividade.
+
+### Crítico · Sistema: Falta de memória (1x no log)
+
+Um processo foi encerrado por falta de memória.
+
+- [addon:core_mosquitto] mosquitto: OOM: Out of memory while handling client (1x)
+
+> 💡 Veja quais add-ons consomem mais memória e desative os que não usa.
 
 ### Alerta · Backups: Último backup há 12 dias
 
@@ -110,6 +135,14 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 12:0
 ### Alerta · Backups: Backups apenas no próprio dispositivo
 
 > 💡 Adicione um local externo (NAS, Google Drive, Home Assistant Cloud); se o disco falhar, perde tudo.
+
+### Alerta · Banco de dados: Banco de dados não foi fechado corretamente (1x no log)
+
+O HA foi desligado sem encerrar o banco (queda de energia, desligamento à força ou falta de memória).
+
+- [core] recorder: Ended unfinished session (id=41 from 2026-11-28 10:00:00) (1x)
+
+> 💡 Use sempre Reiniciar/Desligar pela interface. Considere um nobreak. Se se repetir, verifique memória e cartão SD/SSD.
 
 ### Alerta · Baterias: 1 bateria(s) abaixo de 20%
 
@@ -134,15 +167,41 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 12:0
 
 > 💡 Remova-as em Configurações > Entidades (status 'Não fornecida').
 
-### Alerta · Logs: 1 tipo(s) de erro no log do sistema
+### Alerta · Integrações: Chamada bloqueante em meu_inversor (1x no log)
 
-- [homeassistant.components.tuya] Error connecting to Tuya cloud: timeout (x48)
+A integração faz operações que travam o loop principal do HA, deixando tudo mais lento.
+
+- [core] meu_inversor: Detected blocking call to open with args ('/config/x',) inside the event loop by custom integration 'meu_inversor' at custom_components/meu_inversor/sensor.py, line 40 (1x)
+
+> 💡 Atualize a integração. Se já estiver na última versão, abra uma issue no repositório dela.
+
+### Alerta · Logs: 1 tipo(s) de erro sem diagnóstico automático
+
+Erros que o Guardian ainda não reconhece. Veja a seção Análise de logs para os detalhes.
+
+- [core] meu_inversor: Coisa estranha que ninguém conhece: código 77 (2x)
+
+### Alerta · Rede: Falhas de conexão (tuya) (48x no log)
+
+A integração não alcança o dispositivo ou serviço na rede/internet.
+
+- [core] tuya: Error connecting to Tuya cloud: timeout (48x)
+
+> 💡 Confirme o IP do dispositivo (reserve no roteador), DNS e acesso à internet.
 
 ### Alerta · Reparos: [homeassistant] deprecated_yaml
 
 integration=mqtt_statestream
 
 > 💡 Mais informações: https://www.home-assistant.io/integrations/mqtt_statestream
+
+### Alerta · Segurança: Tentativas de login inválidas (2x no log)
+
+Alguém (ou algum app/dispositivo com senha antiga) está tentando acessar o HA com credenciais erradas.
+
+- [core] http: Login attempt or request with invalid authentication from 203.0.113.7 (203.0.113.7). Requested URL: '/api/'. (2x)
+
+> 💡 Se o IP for desconhecido, verifique a exposição na internet. Ative 'ip_ban_enabled' e 'login_attempts_threshold' em http:. Se for um app seu, refaça o login nele.
 
 ### Alerta · Segurança: 1 senha(s)/token(s) em texto puro na configuração
 
@@ -153,6 +212,23 @@ integration=mqtt_statestream
 ### Alerta · Sistema: Pouco espaço em disco: 3.4 GB livres de 28.0 GB
 
 > 💡 Remova backups antigos, reduza o histórico do recorder (purge_keep_days) ou expanda o disco.
+
+### Alerta · Templates: Erro em template (1x no log)
+
+Um template acessa algo que não existe ou retorna valor inválido.
+
+- [core] homeassistant.helpers.template: Template variable warning: 'None' has no attribute 'state' when rendering '{{ states.sensor.x.state }}' (1x)
+
+> 💡 Use default/has_value (ex.: states('x') | float(0)) e teste em Ferramentas do desenvolvedor > Modelo.
+
+### Sugestão · Add-ons: Add-on usa opções obsoletas — 1 componente(s) (2x no log)
+
+O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de funcionar em versões futuras.
+
+- [supervisor] supervisor.apps.validate: App 'Home Assistant Google Drive Backup' uses deprecated map option 'config'; use 'homeassistant_config' instead. (1x)
+- [supervisor] supervisor.apps.validate: App 'Home Assistant Google Drive Backup' uses deprecated 'arch' values: ['armhf', 'armv7', 'i386'] (1x)
+
+> 💡 Atualize o add-on; se não houver atualização, avise o autor.
 
 ### Sugestão · Atualizações: 1 atualização(ões) disponível(is)
 
@@ -204,6 +280,14 @@ integration=mqtt_statestream
 - old_api_key
 
 > 💡 Podem ser usados por add-ons ou ter sobrado de configurações antigas.
+
+### Informação · Integrações: Integrações personalizadas carregadas (1x no log)
+
+Integrações de terceiros não são testadas pelo Home Assistant.
+
+- [core] homeassistant.loader: We found a custom integration hacs which has not been tested by Home Assistant. This component might cause stability problems (1x)
+
+> 💡 Mantenha-as atualizadas e remova as que não usa.
 
 ### Informação · Integrações: 1 integração(ões) personalizada(s) (custom_components)
 
@@ -419,9 +503,233 @@ Acende a varanda no pôr do sol
 | Mosquitto broker | 6.4.1 | — | started | auto | Sim |
 | Samba share | 12.3.2 | 12.4.0 | started | auto | Não |
 
+<a id="logs"></a>
+
+## 12. Análise de logs
+
+Linhas recentes dos logs do Core, do Supervisor e dos add-ons. Mensagens iguais (que só mudam números, IPs ou ids) são agrupadas. Os problemas reconhecidos trazem a causa provável e a correção.
+
+| Fonte | Linhas | Erros | Avisos |
+|---|---|---|---|
+| Add-on core_mosquitto | 1 | 1 | 0 |
+| Add-on core_samba | 0 | 0 | 0 |
+| Add-on local_guardian | 0 | 0 | 0 |
+| Home Assistant Core | 62 | 52 | 9 |
+| Supervisor | 3 | 0 | 2 |
+
+### Mensagens recorrentes (avisos e erros)
+
+| Gravidade | Fonte | Componente | Nível | Vezes | Última vez | Mensagem |
+|---|---|---|---|---|---|---|
+| Crítico | Home Assistant Core | tuya | ERROR | 1 | 29/11/2026 22:01 | Error setting up entry Tuya for tuya |
+| Crítico | Home Assistant Core | automation | ERROR | 1 | 29/11/2026 22:04 | Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found |
+| Crítico | Add-on core_mosquitto | mosquitto | ERROR | 1 | 29/11/2026 21:00 | OOM: Out of memory while handling client |
+| Alerta | Home Assistant Core | tuya | ERROR | 48 | — | Error connecting to Tuya cloud: timeout |
+| Alerta | Home Assistant Core | http | WARNING | 2 | 29/11/2026 22:03 | Login attempt or request with invalid authentication from 203.0.113.7 (203.0.113.7). Requested URL: '/api/'. |
+| Alerta | Home Assistant Core | meu_inversor | ERROR | 2 | 29/11/2026 22:08 | Coisa estranha que ninguém conhece: código 77 |
+| Alerta | Home Assistant Core | recorder | WARNING | 1 | 29/11/2026 22:00 | Ended unfinished session (id=41 from 2026-11-28 10:00:00) |
+| Alerta | Home Assistant Core | homeassistant.helpers.template | WARNING | 1 | 29/11/2026 22:05 | Template variable warning: 'None' has no attribute 'state' when rendering '{{ states.sensor.x.state }}' |
+| Alerta | Home Assistant Core | meu_inversor | WARNING | 1 | 29/11/2026 22:06 | Detected blocking call to open with args ('/config/x',) inside the event loop by custom integration 'meu_inversor' at custom_components/meu_inversor/sensor.py,  |
+| Sugestão | Supervisor | supervisor.apps.validate | WARNING | 1 | 29/11/2026 22:21 | App 'Home Assistant Google Drive Backup' uses deprecated map option 'config'; use 'homeassistant_config' instead. |
+| Sugestão | Supervisor | supervisor.apps.validate | WARNING | 1 | 29/11/2026 22:21 | App 'Home Assistant Google Drive Backup' uses deprecated 'arch' values: ['armhf', 'armv7', 'i386'] |
+| Informação | Home Assistant Core | hacs | WARNING | 3 | — | Rate limit reached |
+| Informação | Home Assistant Core | homeassistant.loader | WARNING | 1 | 29/11/2026 22:00 | We found a custom integration hacs which has not been tested by Home Assistant. This component might cause stability problems |
+
+### Diagnóstico dos problemas reconhecidos
+
+#### Crítico · Falha ao iniciar integração tuya (1x)
+
+A integração não conseguiu iniciar; as entidades dela ficam indisponíveis.
+
+**Como corrigir:** Abra Configurações > Dispositivos e serviços e veja o erro da integração. Confira credenciais, IP do dispositivo e conectividade.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | homeassistant.components.tuya |
+| Ocorrências | 1 |
+| Período | 29/11/2026 22:01 a 29/11/2026 22:01 |
+
+```text
+Error setting up entry Tuya for tuya
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/config_entries.py", line 600, in async_setup
+TimeoutError
+```
+
+#### Crítico · Ação (serviço) inexistente sendo chamada (1x)
+
+Uma automação/script chama uma ação que não existe (integração removida ou nome errado).
+
+**Como corrigir:** Corrija o nome da ação ou reinstale a integração que a fornece.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | homeassistant.components.automation.alerta_porta_aberta |
+| Ocorrências | 1 |
+| Período | 29/11/2026 22:04 a 29/11/2026 22:04 |
+
+```text
+Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found
+```
+
+#### Crítico · Falta de memória (1x)
+
+Um processo foi encerrado por falta de memória.
+
+**Como corrigir:** Veja quais add-ons consomem mais memória e desative os que não usa.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Add-on core_mosquitto |
+| Logger | mosquitto |
+| Ocorrências | 1 |
+| Período | 29/11/2026 21:00 a 29/11/2026 21:00 |
+
+```text
+OOM: Out of memory while handling client
+```
+
+#### Alerta · Falhas de conexão (tuya) (48x)
+
+A integração não alcança o dispositivo ou serviço na rede/internet.
+
+**Como corrigir:** Confirme o IP do dispositivo (reserve no roteador), DNS e acesso à internet.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | homeassistant.components.tuya |
+| Ocorrências | 48 |
+| Período | — a — |
+
+```text
+Error connecting to Tuya cloud: timeout
+```
+
+#### Alerta · Tentativas de login inválidas (2x)
+
+Alguém (ou algum app/dispositivo com senha antiga) está tentando acessar o HA com credenciais erradas.
+
+**Como corrigir:** Se o IP for desconhecido, verifique a exposição na internet. Ative 'ip_ban_enabled' e 'login_attempts_threshold' em http:. Se for um app seu, refaça o login nele.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | homeassistant.components.http.ban |
+| Ocorrências | 2 |
+| Período | 29/11/2026 22:02 a 29/11/2026 22:03 |
+
+```text
+Login attempt or request with invalid authentication from 203.0.113.7 (203.0.113.7). Requested URL: '/api/'.
+```
+
+#### Alerta · Banco de dados não foi fechado corretamente (1x)
+
+O HA foi desligado sem encerrar o banco (queda de energia, desligamento à força ou falta de memória).
+
+**Como corrigir:** Use sempre Reiniciar/Desligar pela interface. Considere um nobreak. Se se repetir, verifique memória e cartão SD/SSD.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | homeassistant.components.recorder |
+| Ocorrências | 1 |
+| Período | 29/11/2026 22:00 a 29/11/2026 22:00 |
+
+```text
+Ended unfinished session (id=41 from 2026-11-28 10:00:00)
+```
+
+#### Alerta · Erro em template (1x)
+
+Um template acessa algo que não existe ou retorna valor inválido.
+
+**Como corrigir:** Use default/has_value (ex.: states('x') | float(0)) e teste em Ferramentas do desenvolvedor > Modelo.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | homeassistant.helpers.template |
+| Ocorrências | 1 |
+| Período | 29/11/2026 22:05 a 29/11/2026 22:05 |
+
+```text
+Template variable warning: 'None' has no attribute 'state' when rendering '{{ states.sensor.x.state }}'
+```
+
+#### Alerta · Chamada bloqueante em meu_inversor (1x)
+
+A integração faz operações que travam o loop principal do HA, deixando tudo mais lento.
+
+**Como corrigir:** Atualize a integração. Se já estiver na última versão, abra uma issue no repositório dela.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | homeassistant.util.loop |
+| Ocorrências | 1 |
+| Período | 29/11/2026 22:06 a 29/11/2026 22:06 |
+
+```text
+Detected blocking call to open with args ('/config/x',) inside the event loop by custom integration 'meu_inversor' at custom_components/meu_inversor/sensor.py, line 40
+```
+
+#### Sugestão · Add-on usa opções obsoletas (1x)
+
+O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de funcionar em versões futuras.
+
+**Como corrigir:** Atualize o add-on; se não houver atualização, avise o autor.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Supervisor |
+| Logger | supervisor.apps.validate |
+| Ocorrências | 1 |
+| Período | 29/11/2026 22:21 a 29/11/2026 22:21 |
+
+```text
+App 'Home Assistant Google Drive Backup' uses deprecated map option 'config'; use 'homeassistant_config' instead.
+```
+
+#### Sugestão · Add-on usa opções obsoletas (1x)
+
+O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de funcionar em versões futuras.
+
+**Como corrigir:** Atualize o add-on; se não houver atualização, avise o autor.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Supervisor |
+| Logger | supervisor.apps.validate |
+| Ocorrências | 1 |
+| Período | 29/11/2026 22:21 a 29/11/2026 22:21 |
+
+```text
+App 'Home Assistant Google Drive Backup' uses deprecated 'arch' values: ['armhf', 'armv7', 'i386']
+```
+
+#### Informação · Integrações personalizadas carregadas (1x)
+
+Integrações de terceiros não são testadas pelo Home Assistant.
+
+**Como corrigir:** Mantenha-as atualizadas e remova as que não usa.
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | homeassistant.loader |
+| Ocorrências | 1 |
+| Período | 29/11/2026 22:00 a 29/11/2026 22:00 |
+
+```text
+We found a custom integration hacs which has not been tested by Home Assistant. This component might cause stability problems
+```
+
 <a id="yaml"></a>
 
-## 12. Configuração YAML
+## 13. Configuração YAML
 
 Configuração declarada em arquivos YAML, a partir do configuration.yaml e de todos os arquivos incluídos (!include, !include_dir_*, packages). Senhas e tokens em texto puro aparecem como «oculto pelo Guardian»; o conteúdo de secrets.yaml nunca é lido, apenas o nome das chaves.
 

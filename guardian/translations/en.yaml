@@ -19,3 +19,6 @@ configuration:
     name: Include full entity list
   include_automation_details:
     name: Include automation details
+  log_lines:
+    name: Log lines analyzed
+    description: How many recent lines to read from the Core, Supervisor and each add-on log.

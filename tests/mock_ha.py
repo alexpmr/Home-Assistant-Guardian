@@ -203,6 +203,31 @@ ADDON_INFO = {
 }
 
 
+CORE_LOG = """\x1b[33m2026-11-29 22:00:01.101 WARNING (MainThread) [homeassistant.loader] We found a custom integration hacs which has not been tested by Home Assistant. This component might cause stability problems\x1b[0m
+2026-11-29 22:00:05.200 WARNING (MainThread) [homeassistant.components.recorder] Ended unfinished session (id=41 from 2026-11-28 10:00:00)
+2026-11-29 22:01:00.000 ERROR (MainThread) [homeassistant.components.tuya] Error setting up entry Tuya for tuya
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/config_entries.py", line 600, in async_setup
+TimeoutError
+2026-11-29 22:02:00.000 WARNING (MainThread) [homeassistant.components.http.ban] Login attempt or request with invalid authentication from 203.0.113.7 (203.0.113.7). Requested URL: '/api/'.
+2026-11-29 22:03:00.000 WARNING (MainThread) [homeassistant.components.http.ban] Login attempt or request with invalid authentication from 203.0.113.9 (203.0.113.9). Requested URL: '/auth/token'.
+2026-11-29 22:04:00.000 ERROR (MainThread) [homeassistant.components.automation.alerta_porta_aberta] Alerta porta aberta: Error executing script. Service not found for call_service at pos 1: Action notify.mobile_app_iphone_antigo not found
+2026-11-29 22:05:00.000 WARNING (MainThread) [homeassistant.helpers.template] Template variable warning: 'None' has no attribute 'state' when rendering '{{ states.sensor.x.state }}'
+2026-11-29 22:06:00.000 WARNING (MainThread) [homeassistant.util.loop] Detected blocking call to open with args ('/config/x',) inside the event loop by custom integration 'meu_inversor' at custom_components/meu_inversor/sensor.py, line 40
+2026-11-29 22:07:00.000 ERROR (MainThread) [custom_components.meu_inversor] Coisa estranha que ninguém conhece: código 77
+2026-11-29 22:08:00.000 ERROR (MainThread) [custom_components.meu_inversor] Coisa estranha que ninguém conhece: código 78
+2026-11-29 22:09:00.000 INFO (MainThread) [homeassistant.core] Starting Home Assistant
+"""
+SUPERVISOR_LOG = """2026-11-29 22:21:08.101-03:00 WARNING (SyncWorker_1) [supervisor.apps.validate] App 'Home Assistant Google Drive Backup' uses deprecated map option 'config'; use 'homeassistant_config' instead.
+2026-11-29 22:21:08.101-03:00 WARNING (SyncWorker_1) [supervisor.apps.validate] App 'Home Assistant Google Drive Backup' uses deprecated 'arch' values: ['armhf', 'armv7', 'i386']
+2026-11-29 22:21:13.845-03:00 INFO (MainThread) [supervisor.docker.app] Starting build for local/amd64-addon-guardian:0.1.0
+"""
+MQTT_LOG = """2026-11-29 21:00:00 ERROR (MainThread) [mosquitto] OOM: Out of memory while handling client
+"""
+LOGS = {"/core/logs": CORE_LOG, "/supervisor/logs": SUPERVISOR_LOG, "/addons/core_mosquitto/logs": MQTT_LOG,
+        "/addons/core_samba/logs": "", "/addons/local_guardian/logs": ""}
+
+
 def _authorized(request: web.Request) -> bool:
     return request.headers.get("Authorization") == f"Bearer {TOKEN}"
 
@@ -211,8 +236,8 @@ async def supervisor_handler(request: web.Request) -> web.Response:
     if not _authorized(request):
         return web.json_response({"result": "error", "message": "Unauthorized"}, status=401)
     path = request.path
-    if path == "/core/logs":
-        return web.Response(text="2026-11-30 ERROR (MainThread) [homeassistant.components.tuya] timeout\n")
+    if path in LOGS:
+        return web.Response(text=LOGS[path])
     if path.startswith("/addons/") and path.endswith("/info"):
         slug = path.split("/")[2]
         return web.json_response({"result": "ok", "data": ADDON_INFO.get(slug, {})})

@@ -19,3 +19,6 @@ configuration:
     name: Incluir lista completa de entidades
   include_automation_details:
     name: Incluir detalhes das automações
+  log_lines:
+    name: Linhas de log analisadas
+    description: Quantas linhas recentes ler do log do Core, do Supervisor e de cada add-on.

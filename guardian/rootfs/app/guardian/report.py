@@ -143,6 +143,36 @@ def build_document(result: dict[str, Any], options: dict[str, Any] | None = None
              [[a["name"], _s(a["version"]), a["version_latest"] if a["update_available"] else "—", _s(a["state"]),
                _s(a["boot"]), _yn(a["auto_update"])] for a in inv["addons"]])]))
 
+    # Análise de logs
+    logs = inv.get("logs") or {}
+    if logs.get("stats"):
+        lb: list[Block] = [
+            ("p", "Linhas recentes dos logs do Core, do Supervisor e dos add-ons. Mensagens iguais (que só mudam números, "
+                  "IPs ou ids) são agrupadas. Os problemas reconhecidos trazem a causa provável e a correção."),
+            ("table", ["Fonte", "Linhas", "Erros", "Avisos"],
+             [[_source_label(k), v["linhas"], v["erros"], v["avisos"]] for k, v in sorted(logs["stats"].items())]),
+        ]
+        groups = logs.get("groups") or []
+        if groups:
+            lb += [("h3", "Mensagens recorrentes (avisos e erros)"),
+                   ("table", ["Gravidade", "Fonte", "Componente", "Nível", "Vezes", "Última vez", "Mensagem"],
+                    [[SEVERITY_LABEL.get(g["severity"], g["severity"]), _source_label(g["source"]),
+                      g["component"] or g["logger"], g["level"], g["count"], _fmt_dt(g["last_seen"] or g["first_seen"]),
+                      g["example"][:160]] for g in groups[:100]])]
+            known = [g for g in groups if g["pattern"]]
+            if known:
+                lb.append(("h3", "Diagnóstico dos problemas reconhecidos"))
+                for g in known[:40]:
+                    inner: list[Block] = [("p", g["explanation"]), ("p", f"**Como corrigir:** {g['fix']}"),
+                                          ("kv", {"Fonte": _source_label(g["source"]), "Logger": g["logger"],
+                                                  "Ocorrências": g["count"],
+                                                  "Período": f"{_fmt_dt(g['first_seen'])} a {_fmt_dt(g['last_seen'])}"}),
+                                          ("code", "text", "\n".join([g["example"]] + g["traceback"]), "")]
+                    lb.append(("details", f"{SEVERITY_LABEL[g['severity']]} · {g['title']} ({g['count']}x)", inner))
+        else:
+            lb.append(("p", "Nenhum aviso ou erro encontrado nos logs. 🎉"))
+        sections.append(("logs", "Análise de logs", lb))
+
     # 11. Configuração YAML
     y = inv.get("yaml") or {}
     if y.get("available"):
@@ -172,6 +202,16 @@ def build_document(result: dict[str, Any], options: dict[str, Any] | None = None
 
     return {"title": f"Documentação do Home Assistant — {inv['system'].get('Nome', 'Casa')}",
             "generated_at": result["generated_at"], "score": result["score"], "sections": sections}
+
+
+def _source_label(src: str) -> str:
+    if src == "core":
+        return "Home Assistant Core"
+    if src == "supervisor":
+        return "Supervisor"
+    if src.startswith("addon:"):
+        return "Add-on " + src.split(":", 1)[1]
+    return src
 
 
 # ----------------------------------------------------------------------- Markdown
@@ -285,6 +325,8 @@ CSS = """
 --crit:#c62828;--warn:#d97706;--sugg:#0b73d9;--info:#64748b;--code:#f1f3f6}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#11151b;--card:#1a2029;--fg:#e6e9ee;
 --muted:#9aa4b2;--line:#2b3340;--accent:#4ea1ff;--crit:#ef5350;--warn:#f59e0b;--sugg:#4ea1ff;--info:#94a3b8;--code:#141920}}
+:root[data-theme=dark]{--bg:#11151b;--card:#1a2029;--fg:#e6e9ee;
+--muted:#9aa4b2;--line:#2b3340;--accent:#4ea1ff;--crit:#ef5350;--warn:#f59e0b;--sugg:#4ea1ff;--info:#94a3b8;--code:#141920}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .layout{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
 nav{position:sticky;top:0;height:100vh;overflow:auto;padding:24px 16px;border-right:1px solid var(--line);background:var(--card)}
@@ -312,6 +354,17 @@ details.block{border:1px solid var(--line);border-radius:8px;padding:8px 12px;ma
 @media print{nav,.filter,.chips,.actions{display:none}.layout{display:block}section{break-inside:avoid-page;border:0}details{display:block}details>*{display:block}}
 """
 
+# Segue o tema do HA: o painel Ingress roda na mesma origem do HA, então dá para ler o tema da janela pai.
+THEME_JS = """
+(function(){try{const p=window.parent;if(!p||p===window)return;
+const ha=p.document.querySelector('home-assistant');const dark=ha&&ha.hass&&ha.hass.themes&&ha.hass.themes.darkMode;
+const root=document.documentElement;if(typeof dark==='boolean')root.dataset.theme=dark?'dark':'light';
+const cs=p.getComputedStyle(p.document.documentElement);const map={'--bg':'--primary-background-color',
+'--card':'--card-background-color','--fg':'--primary-text-color','--muted':'--secondary-text-color',
+'--line':'--divider-color','--accent':'--primary-color','--code':'--secondary-background-color'};
+for(const k in map){const v=cs.getPropertyValue(map[k]).trim();if(v)root.style.setProperty(k,v)}}catch(e){}})();
+"""
+
 JS = """
 document.querySelectorAll('input.filter').forEach(inp=>{const t=inp.nextElementSibling.querySelector('tbody');
 inp.addEventListener('input',()=>{const q=inp.value.toLowerCase();t.querySelectorAll('tr').forEach(r=>{r.hidden=q&&!r.textContent.toLowerCase().includes(q)})})});
@@ -335,6 +388,6 @@ def render_html(doc: dict[str, Any], actions_html: str = "") -> str:
         body.append(f'<section id="{sid}"><h2>{n}. {_e(title)}</h2>{extra}{_html_blocks(blocks)}</section>')
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Guardian: documentação do HA</title><style>{CSS}</style></head>
+<title>Guardian: documentação do HA</title><style>{CSS}</style><script>{THEME_JS}</script></head>
 <body><div class="layout"><nav><h1>🛡️ Guardian</h1><div class="score">Nota de saúde {doc['score']}/100</div><ol>{nav}</ol></nav>
 <main>{''.join(body)}<p class="muted">Gerado pelo Home Assistant Guardian.</p></main></div><script>{JS}</script></body></html>"""

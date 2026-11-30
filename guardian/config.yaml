@@ -1,5 +1,5 @@
 name: Guardian
-version: "0.1.2"
+version: "0.2.0"
 slug: guardian
 description: Varre todo o Home Assistant e gera documentação completa, problemas e sugestões de melhoria.
 url: https://github.com/alexpmr/Home-Assistant-Guardian
@@ -31,6 +31,7 @@ options:
   backup_max_age_days: 7
   include_entity_list: true
   include_automation_details: true
+  log_lines: 2000
 schema:
   scan_on_start: bool
   scan_interval_hours: int(0,168)
@@ -40,3 +41,4 @@ schema:
   backup_max_age_days: int(1,365)
   include_entity_list: bool
   include_automation_details: bool
+  log_lines: int(100,20000)

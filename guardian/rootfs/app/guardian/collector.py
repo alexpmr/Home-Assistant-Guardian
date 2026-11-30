@@ -115,11 +115,12 @@ class Collector:
     """Monta um snapshot completo (dict serializável em JSON) da instalação."""
 
     def __init__(self, token: str | None = None, supervisor_url: str | None = None,
-                 config_dir: str = "/homeassistant") -> None:
+                 config_dir: str = "/homeassistant", log_lines: int = 2000) -> None:
         self.token = token or find_token()
         self.supervisor_url = (supervisor_url or os.environ.get("GUARDIAN_SUPERVISOR_URL")
                                or DEFAULT_SUPERVISOR_URL).rstrip("/")
         self.config_dir = config_dir
+        self.log_lines = log_lines
         if not self.token:
             raise RuntimeError("SUPERVISOR_TOKEN não encontrado. O add-on precisa de homeassistant_api/hassio_api.")
 
@@ -170,15 +171,25 @@ class Collector:
         await asyncio.gather(*(addon_info(a["slug"]) for a in addons if a.get("slug")))
         snap["addon_details"] = details
 
-        # Últimas linhas do log do Core (texto)
-        try:
-            async with session.get(self.supervisor_url + "/core/logs", headers={
-                **self._headers, "Accept": "text/plain", "Range": "entries=:-500:"}) as resp:
-                resp.raise_for_status()
-                text = await resp.text()
-                snap["core_log_tail"] = text.splitlines()[-500:]
-        except Exception as err:  # noqa: BLE001
-            snap["errors"]["core_logs"] = str(err)
+        # Logs em texto: Core, Supervisor e cada add-on em execução
+        n = max(100, int(self.log_lines))
+        targets = {"core": "/core/logs", "supervisor": "/supervisor/logs"}
+        for a in addons:
+            if a.get("slug") and a.get("state") == "started":
+                targets[f"addon:{a['slug']}"] = f"/addons/{a['slug']}/logs"
+        logs: dict[str, list[str]] = {}
+
+        async def fetch_log(key: str, path: str) -> None:
+            try:
+                async with session.get(self.supervisor_url + path, headers={
+                        **self._headers, "Accept": "text/plain", "Range": f"entries=:-{n - 1}:{n}"}) as resp:
+                    resp.raise_for_status()
+                    logs[key] = (await resp.text(errors="replace")).splitlines()[-n:]
+            except Exception as err:  # noqa: BLE001
+                snap["errors"][f"logs:{key}"] = str(err)
+
+        await asyncio.gather(*(fetch_log(k, p) for k, p in targets.items()))
+        snap["logs"] = logs
 
     # --- WebSocket --------------------------------------------------------
     async def _collect_websocket(self, session: aiohttp.ClientSession, snap: dict) -> None:

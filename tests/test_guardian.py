@@ -131,3 +131,30 @@ def test_token_from_s6_env(tmp_path, monkeypatch):
     assert collector.find_token() == "abc"
     monkeypatch.setenv("SUPERVISOR_TOKEN", "env")
     assert collector.find_token() == "env"
+
+
+def test_log_analysis(snapshot, result):
+    assert set(snapshot["logs"]) >= {"core", "supervisor", "addon:core_mosquitto"}
+    logs = result["inventory"]["logs"]
+    pats = {g["pattern"] for g in logs["groups"]}
+    for key in ("db_unclean", "setup_failed", "invalid_login", "service_not_found", "template_error",
+                "blocking_call", "addon_deprecated_opt", "custom_untested", "oom"):
+        assert key in pats, key
+    login = next(g for g in logs["groups"] if g["pattern"] == "invalid_login")
+    assert login["count"] == 2                          # IPs diferentes, mesma assinatura
+    unknown = [g for g in logs["groups"] if not g["pattern"] and g["level"] == "ERROR"
+               and g["logger"] == "custom_components.meu_inversor"]
+    assert len(unknown) == 1 and unknown[0]["count"] == 2
+    setup = next(g for g in logs["groups"] if g["pattern"] == "setup_failed")
+    assert setup["component"] == "tuya" and setup["traceback"]
+    assert logs["stats"]["core"]["erros"] >= 3
+    t = titles(result)
+    assert "Tentativas de login inválidas" in t and "sem diagnóstico automático" in t
+    assert "Chamada bloqueante em meu_inversor" in t
+
+
+def test_theme_follows_ha(snapshot, tmp_path):
+    write_reports(snapshot, {"output_dir": str(tmp_path)})
+    html = (tmp_path / "guardian-report.html").read_text(encoding="utf-8")
+    assert "hass.themes" in html and ":root[data-theme=dark]" in html
+    assert "Análise de logs" in html
