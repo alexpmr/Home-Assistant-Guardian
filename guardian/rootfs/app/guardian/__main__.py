@@ -40,9 +40,17 @@ def load_options(path: str | None) -> dict[str, Any]:
 def write_reports(snapshot: dict[str, Any], opts: dict[str, Any]) -> dict[str, Any]:
     lang = i18n.resolve(opts.get("language"), (snapshot.get("config") or {}).get("language"))
     i18n.set_lang(lang)
-    result = i18n.translate_result(Analyzer(snapshot, Options.from_dict(opts)).run(), lang)
-    doc = i18n.translate_doc(build_document(result, opts), lang)
+    from .checks2 import compare
+    result = Analyzer(snapshot, Options.from_dict(opts)).run()
     out = Path(opts["output_dir"])
+    previous = None
+    try:
+        previous = json.loads((out / "guardian-result.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    result["changes"] = compare(previous, result)
+    result = i18n.translate_result(result, lang)
+    doc = i18n.translate_doc(build_document(result, opts), lang)
     out.mkdir(parents=True, exist_ok=True)
     md = render_markdown(doc)
     (out / "guardian-report.md").write_text(md, encoding="utf-8")

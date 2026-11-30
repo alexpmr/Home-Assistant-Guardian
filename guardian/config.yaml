@@ -1,5 +1,5 @@
 name: Guardian
-version: "0.5.0"
+version: "0.6.0"
 slug: guardian
 description: Varre todo o Home Assistant e gera documentação completa, problemas e sugestões de melhoria.
 url: https://github.com/alexpmr/Home-Assistant-Guardian

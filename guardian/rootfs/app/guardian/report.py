@@ -73,6 +73,15 @@ def build_document(result: dict[str, Any], options: dict[str, Any] | None = None
     if top:
         summary.append(("h3", "Pontos de atenção prioritários"))
         summary.append(("list", [f"**{SEVERITY_LABEL[f['severity']]}** · {f['category']}: {f['title']}" for f in top]))
+    ch = result.get("changes")
+    if ch:
+        score_txt = f"{ch.get('previous_score')} → {result['score']}"
+        summary.append(("h3", tr("Desde a última varredura ({}, nota {})".format(_fmt_dt(ch.get("previous_at")), score_txt))))
+        if ch["new"] or ch["resolved"]:
+            summary.append(("list", [f"🆕 {tr('Novo')}: {c} · {t}" for c, t in ch["new"]]
+                            + [f"✅ {tr('Resolvido')}: {c} · {t}" for c, t in ch["resolved"]]))
+        else:
+            summary.append(("p", tr("Nada mudou nos achados.")))
     sections.append(("resumo", "Resumo executivo", summary))
 
     # 2. Sistema
@@ -401,7 +410,8 @@ def _html_blocks(blocks: list[Block]) -> str:
                 out.append(
                     f'<article class="finding sev-{f["severity"]}" data-sev="{f["severity"]}">'
                     f'<header><span class="badge">{SEVERITY_LABEL[f["severity"]]}</span>'
-                    f'<span class="cat">{_e(f["category"])}</span><h4>{_e(f["title"])}</h4></header>'
+                    + (f'<span class="badge new">{tr("novo")}</span>' if f.get("new") else "")
+                    + f'<span class="cat">{_e(f["category"])}</span><h4>{_e(f["title"])}</h4></header>'
                     + (f"<p>{_e(f['detail'])}</p>" if f["detail"] else "")
                     + (f'<details{" open" if len(f["items"]) <= 8 else ""}><summary>{tr(f"{len(f['items'])} item(ns)")}</summary><ul>{items}</ul></details>' if items else "")
                     + (f'<p class="tip">💡 {_e(f["suggestion"])}</p>' if f["suggestion"] else "")
@@ -455,7 +465,7 @@ pre.code{background:var(--code);padding:12px;border-radius:8px;overflow:auto;fon
 .finding header{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.badge{font-size:12px;font-weight:700;text-transform:uppercase;color:#fff;background:var(--info);padding:1px 8px;border-radius:99px}
 .cat{font-size:13px;color:var(--muted)}.tip{color:var(--muted);margin:6px 0 0}
 .sev-critical{border-color:var(--crit)}.sev-critical .badge{background:var(--crit)}.sev-warning{border-color:var(--warn)}.sev-warning .badge{background:var(--warn)}
-.sev-suggestion{border-color:var(--sugg)}.sev-suggestion .badge{background:var(--sugg)}
+.badge.new{background:#2e9e5b!important}.sev-suggestion{border-color:var(--sugg)}.sev-suggestion .badge{background:var(--sugg)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.chips button{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:99px;padding:4px 12px;cursor:pointer}
 .chips button[aria-pressed=false]{opacity:.45}
 details.block{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}details.block>summary{cursor:pointer;font-weight:600}

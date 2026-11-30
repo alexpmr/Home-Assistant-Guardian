@@ -1,6 +1,6 @@
 # Home Assistant documentation — Casa do Alex
 
-_Generated on 30/11/2026 16:44 · Health score: **25/100**_
+_Generated on 30/11/2026 19:27 · Health score: **25/100**_
 
 ## Contents
 
@@ -24,7 +24,7 @@ _Generated on 30/11/2026 16:44 · Health score: **25/100**_
 
 ## 1. Executive summary
 
-Document generated automatically by Home Assistant Guardian on 30/11/2026 16:44. It describes the installation as it is now and lists the problems found and recommendations.
+Document generated automatically by Home Assistant Guardian on 30/11/2026 19:27. It describes the installation as it is now and lists the problems found and recommendations.
 
 | Campo | Valor |
 |---|---|
@@ -136,7 +136,7 @@ Two configurations (automations, template sensors etc.) use the same id/unique_i
 
 - [core] automation: Platform automation does not generate unique IDs. ID 1700000000001 already exists - ignoring automation.varanda_copia (1x)
 
-> 💡 Search for the id from the message in your YAML (automations.yaml, packages, configuration.yaml) and change one of them to a unique value. Then reload the configuration.
+> 💡 Search for the id from the message in your YAML (automations.yaml, packages, configuration.yaml) and change one of them to a unique value. Then reload the configuration. If the file has '- *id001' lines, they are copies of the same automation created by a YAML anchor: delete those lines.
 
 🔗 Open integration automation (`/config/integrations/integration/automation`) · [automation documentation](https://www.home-assistant.io/integrations/automation/) · [Search Home Assistant issues](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22) · Open Logs (`/config/logs`)
 
@@ -163,6 +163,8 @@ The automation does not load and is unavailable.
 ### Critical · Integrations: 1 failed integration(s)
 
 - Tuya [tuya]: retrying — Timeout ao conectar na nuvem
+  - Home Assistant can't reach the device or service.
+  - **What to do:** Check that it is on and on the network and that its IP did not change (reserve a fixed IP on the router). Then reload.
 
 > 💡 Check the device credentials/network or reload the integration.
 
@@ -186,17 +188,17 @@ The integration failed to start; its entities are unavailable.
 
 - Reload Tuya [tuya]: `Settings > Devices & services > Tuya [tuya] > ⋮ > Reload`
 
-### Critical · Repairs: [automation] validation_failed_schema
+### Critical · Repairs: [automation] Validation failed schema (1)
 
-entity_id=automation.portao_noturno, name=Portão noturno, error=Unknown device 'a1b2c3', edit=/config/automation/edit/1700000000009
+- Portão noturno — entity_id: automation.portao_noturno, error: Unknown device 'a1b2c3'
 
-> 💡 Open Settings > Repairs to resolve.
+> 💡 Open Settings > Repairs: each item explains the problem and how to fix it.
 
 🔗 Open Repairs (`/config/repairs`)
 
 **How to fix (from the Guardian panel or by hand):**
 
-- Ignore repair validation_failed_schema: `Settings > Repairs > ⋮ > Ignore`
+- Ignore repair automation.portao_noturno_validation_failed_schema: `Settings > Repairs > ⋮ > Ignore`
 
 ### Critical · System: Out of memory (1x in the log)
 
@@ -305,7 +307,7 @@ Errors Guardian does not recognize by their text yet. Each one shows what to do 
 
 🔗 Open integration meu_inversor (`/config/integrations/integration/meu_inversor`) · Open HACS (`/hacs/dashboard`) · Open Logs (`/config/logs`)
 
-### Warning · Network: Connection failures (tuya) (48x no log)
+### Warning · Network: Connection failures (tuya) (48x in the log)
 
 The integration can't reach the device or service on the network/internet.
 
@@ -319,17 +321,17 @@ The integration can't reach the device or service on the network/internet.
 
 - Reload Tuya [tuya]: `Settings > Devices & services > Tuya [tuya] > ⋮ > Reload`
 
-### Warning · Repairs: [homeassistant] deprecated_yaml
+### Warning · Repairs: [homeassistant] Deprecated YAML configuration (1)
 
-integration=mqtt_statestream
+- mqtt_statestream
 
-> 💡 More information: https://www.home-assistant.io/integrations/mqtt_statestream
+> 💡 Migrate the integration to the UI and remove the YAML block.
 
-🔗 Open Repairs (`/config/repairs`)
+🔗 Fix in Home Assistant (`/config/integrations/dashboard`) · Open Repairs (`/config/repairs`)
 
 **How to fix (from the Guardian panel or by hand):**
 
-- Ignore repair deprecated_yaml: `Settings > Repairs > ⋮ > Ignore`
+- Ignore repair deprecated_yaml_mqtt_statestream: `Settings > Repairs > ⋮ > Ignore`
 
 ### Warning · Security: Invalid login attempts (2x in the log)
 
@@ -846,7 +848,7 @@ TimeoutError
 
 Two configurations (automations, template sensors etc.) use the same id/unique_id. Home Assistant loads the first one and ignores the other on every start.
 
-**How to fix:** Search for the id from the message in your YAML (automations.yaml, packages, configuration.yaml) and change one of them to a unique value. Then reload the configuration.
+**How to fix:** Search for the id from the message in your YAML (automations.yaml, packages, configuration.yaml) and change one of them to a unique value. Then reload the configuration. If the file has '- *id001' lines, they are copies of the same automation created by a YAML anchor: delete those lines.
 
 🔗 Open integration automation (`/config/integrations/integration/automation`) · [automation documentation](https://www.home-assistant.io/integrations/automation/) · [Search Home Assistant issues](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22)
 

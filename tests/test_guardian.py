@@ -69,7 +69,7 @@ def test_findings(result):
     assert "Pouco espaço em disco" in t
     assert "Último backup há 12 dias" in t
     assert "Backups apenas no próprio dispositivo" in t
-    assert "deprecated_yaml" in t
+    assert "Configuração YAML obsoleta" in t                          # reparo agrupado por causa
     assert "senha(s)/token(s) em texto puro" in t
     assert "segredo(s) definido(s) e não usado(s)" in t
     assert "integração(ões) personalizada(s)" in t
@@ -316,3 +316,75 @@ def test_english_report(snapshot, tmp_path):
     titles = [f["title"] for f in out["result"]["findings"]]
     assert not [t for t in titles if any(w in t for w in ("ção", "ões", " sem ", " com "))], titles
     i18n.set_lang("pt-BR")
+
+
+
+def _run(snapshot, mutate):
+    import copy
+    snap = copy.deepcopy(snapshot)
+    mutate(snap)
+    return Analyzer(snap, Options(), now=mock_ha.NOW).run()
+
+
+def test_v06_false_alarms(snapshot):
+    def m(s):
+        s["config_entries"].append({"entry_id": "e_ign", "domain": "meshtastic", "title": "192.168.10.40", "state": "not_loaded",
+                                    "source": "ignore", "disabled_by": None})
+        s["backup_info"] = {"backups": [{"backup_id": "x", "date": mock_ha.NOW.isoformat(),
+                                         "agents": {"hassio.local": {}, "cloud.cloud": {}}}]}
+        y = s["files"]["yaml"]
+        y["files"].append({"path": "automations_anchor.yaml", "content":
+                           "- &id001\n  id: manter_pressurizador_polling\n  alias: Pressurizador\n  triggers: []\n"
+                           "- *id001\n- *id001\n- *id001\n"})
+    r = _run(snapshot, m)
+    t = "\n".join(f["title"] for f in r["findings"])
+    fail = next(f for f in r["findings"] if "integração(ões) com falha" in f["title"])
+    assert not any("meshtastic" in i for i in fail["items"])
+    assert "Timeout" in "".join(fail["items"]) and fail["item_details"][fail["items"][0]]["fix"]
+    assert "Backups apenas no próprio dispositivo" not in t and "Último backup há" not in t
+    anchor = next(f for f in r["findings"] if "âncora YAML" in f["title"])
+    d = anchor["item_details"][anchor["items"][0]]
+    assert "Pressurizador" in anchor["items"][0] and "5, 6, 7" in d["fix"]
+
+
+def test_v06_new_checks(snapshot):
+    def m(s):
+        s["files"]["custom_components"] = ["hacs", "solarman"]
+        s["files"]["www"] = [{"path": "auditoria_home_assistant.json", "size": 126000}, {"path": "fundo.png", "size": 90000}]
+        s["statistics_issues"] = {"sensor.velho": [{"type": "no_state", "data": {"statistic_id": "sensor.velho"}}]}
+        s["assist_pipelines"] = {"pipelines": [{"name": "Alexa", "conversation_engine": "conversation.agente_apagado"}]}
+        s["services"] = {"light": {"turn_on": {}}}
+        s["dashboards"] = [{"url_path": "dashboard-principal", "title": "Principal", "config": {"views": [{"cards": [
+            {"type": "entity", "entity": "sensor.nao_existe"},
+            {"type": "button", "tap_action": {"action": "perform-action", "perform_action": "script.sumiu"}}]}]}}]
+        s["logs"]["core"].append("2026-11-29 22:09:00.000 ERROR (MainThread) [homeassistant.helpers.template] "
+                                 "Template variable error: 'x' is undefined when rendering '{{ states(entity) | float | round(0) }}'")
+        s["dashboards"][0]["config"]["views"][0]["cards"].append(
+            {"type": "custom:mushroom-template-card", "primary": "{{ states(entity) | float | round(0) }}"})
+    r = _run(snapshot, m)
+    t = "\n".join(f["title"] for f in r["findings"])
+    assert "instalada(s) e não configurada(s)" in t
+    pub = next(f for f in r["findings"] if "arquivo(s) público(s)" in f["title"])
+    assert pub["items"] == ["/local/auditoria_home_assistant.json (123 KB)"]
+    stats = next(f for f in r["findings"] if "estatísticas" in f["title"])
+    assert stats["actions"][0]["payload"]["statistic_ids"] == ["sensor.velho"]
+    assert "agente de conversa inexistente" in t
+    assert "entidade(s) inexistente(s) em painéis" in t and "ação(ões) inexistente(s)" in t
+    tpl = next(g for g in r["inventory"]["logs"]["groups"] if g.get("pattern") == "template_error" and g.get("origin"))
+    assert "Principal" in tpl["origin"]
+
+
+def test_v06_compare_with_previous(snapshot, tmp_path):
+    out = write_reports(snapshot, {"output_dir": str(tmp_path)})
+    assert out["result"]["changes"] is None
+    import json as _j
+    prev = _j.loads((tmp_path / "guardian-result.json").read_text(encoding="utf-8"))
+    k = next(iter(prev["_keys"]))
+    prev["_keys"]["Antigo|Problema resolvido"] = ["Antigo", "Problema resolvido"]
+    del prev["_keys"][k]
+    (tmp_path / "guardian-result.json").write_text(_j.dumps(prev), encoding="utf-8")
+    out = write_reports(snapshot, {"output_dir": str(tmp_path)})
+    ch = out["result"]["changes"]
+    assert ["Antigo", "Problema resolvido"] in ch["resolved"] and len(ch["new"]) == 1
+    md = (tmp_path / "guardian-report.md").read_text(encoding="utf-8")
+    assert "Desde a última varredura" in md and "Resolvido" in md

@@ -9,7 +9,7 @@ com diagnóstico de problemas e sugestões de melhoria.
 
 | Seção | Conteúdo |
 |---|---|
-| Resumo executivo | Nota de saúde (0–100), totais e pontos de atenção prioritários |
+| Resumo executivo | Nota de saúde (0–100), totais, pontos de atenção prioritários e o que mudou desde a varredura anterior |
 | Sistema | Versões (Core, Supervisor, OS), hardware, disco, fuso, idioma, pessoas, tamanho do banco |
 | Diagnóstico | Problemas (crítico/alerta) e recomendações (sugestão/informação), cada um com itens afetados e o que fazer |
 | Integrações | Todas as instâncias, estado, nº de dispositivos e entidades, tipo de comunicação, custom |
@@ -23,19 +23,24 @@ com diagnóstico de problemas e sugestões de melhoria.
 
 ## Checagens feitas
 
-- Integrações com falha, desativadas ou ignoradas; integrações personalizadas
+- Integrações com falha (com a causa provável: versão incompatível, autenticação ou rede), desativadas ou ignoradas;
+  integrações personalizadas, inclusive instaladas e não configuradas
 - Dispositivos offline e sem área; entidades indisponíveis, órfãs e com nome duplicado
 - Baterias baixas
 - Automações indisponíveis: separa as que têm **erro de configuração** (com o erro exato, arquivo, linha, trecho YAML
   e o que fazer) das **órfãs** (a automação não existe mais e só a entidade ficou no registro, com botão para remover)
-- IDs de automação duplicados (o HA ignora uma delas sem avisar)
+- IDs de automação duplicados (o HA ignora uma delas sem avisar) e automações repetidas por âncora YAML (`*id001`),
+  com as linhas a apagar
 - Automações desligadas, nunca disparadas, paradas há muito tempo, sem `id`, sem descrição,
   com gatilhos de dispositivo e **referenciando entidades que não existem**
 - Scripts com erro ou referências quebradas
 - Atualizações pendentes (Core, add-ons, integrações)
-- Backups: inexistentes, antigos ou só no próprio dispositivo
-- Reparos (Repairs) e Resolution Center do Supervisor
-- Erros e avisos do log
+- Backups: inexistentes, antigos ou só no próprio dispositivo (reconhece Home Assistant Cloud e outros locais)
+- Reparos (Repairs), agrupados por causa, e Resolution Center do Supervisor
+- Erros e avisos do log; erros de template mostram o painel ou arquivo de origem
+- Estatísticas de longo prazo com problema (órfãs, sem state_class), com botão para limpar
+- Assistentes de voz com agente de conversa inexistente; painéis com entidades ou ações que não existem
+- Arquivos públicos em `/local` (pasta `www`) que parecem inventário, relatório ou backup
 - Espaço em disco, tamanho e fila do banco do recorder
 - YAML: erros de sintaxe, senhas/tokens em texto puro, `!secret` sem valor e segredos não usados
 
@@ -111,7 +116,10 @@ dashboards, HACS, log analysis and the YAML configuration (`configuration.yaml` 
 **What it checks:** failed or unused integrations, offline devices, orphaned entities, low batteries, automations
 with configuration errors (exact error, file, line and what to do) versus orphaned automations (only the entity is
 left), duplicate automation ids, missing entity references, pending updates, backups, repairs, log errors with what
-to do for each one, disk and database, plain-text secrets in YAML.
+to do for each one, disk and database, plain-text secrets in YAML. Since 0.6.0 also: repairs grouped by cause,
+YAML anchor repeats (`*id001`), template error origin (dashboard or file), custom integrations installed but not
+configured, public files in `/local`, long-term statistics issues, voice assistants with a missing agent, dashboards
+with missing entities or actions, and a comparison with the previous scan (new and resolved).
 
 **Fixing from the panel:** problems with an automatic fix show buttons (🔧 simple action, 🗑️ destructive action:
 first click asks for confirmation, second click runs it). The others link (↪) to the Home Assistant screen where they

@@ -101,6 +101,35 @@ def duplicate_ids(yaml_info: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"id": k, "places": v} for k, v in by_id.items() if len(v) > 1]
 
 
+def anchor_repeats(yaml_info: dict[str, Any]) -> list[dict[str, Any]]:
+    """Itens repetidos por âncora YAML: '- &id001' define e cada '- *id001' cria uma cópia idêntica.
+
+    Acontece quando o arquivo é salvo por uma ferramenta que reaproveita o mesmo objeto. O HA carrega as
+    cópias com o mesmo id e ignora as repetidas ("does not generate unique IDs").
+    """
+    out = []
+    for f in (yaml_info or {}).get("files") or []:
+        lines = (f.get("content") or "").splitlines()
+        refs: dict[str, list[int]] = {}
+        for i, ln in enumerate(lines):
+            m = re.match(r"^\s*-\s+\*([\w-]+)\s*$", ln)
+            if m:
+                refs.setdefault(m.group(1), []).append(i + 1)
+        for name, ref_lines in refs.items():
+            def_line = next((i for i, ln in enumerate(lines) if re.search(r"&" + re.escape(name) + r"\b", ln)), None)
+            alias = aid = None
+            if def_line is not None:
+                block = "\n".join(lines[def_line:def_line + 15])
+                m = re.search(r"^\s*-?\s*(?:&\S+\s+)?alias\s*:\s*['\"]?(.+?)['\"]?\s*$", block, re.M)
+                alias = m.group(1) if m else None
+                m = re.search(r"^\s*-?\s*(?:&\S+\s+)?id\s*:\s*['\"]?([^'\"\n]+?)['\"]?\s*$", block, re.M)
+                aid = m.group(1) if m else None
+            out.append({"path": f["path"], "anchor": name, "def_line": def_line + 1 if def_line is not None else None,
+                        "ref_lines": ref_lines, "alias": alias, "id": aid,
+                        "snippet": "\n".join(lines[def_line:def_line + 12]) if def_line is not None else None})
+    return out
+
+
 def _errors_from_logs(log_entries: list[Any]) -> tuple[dict[str, str], dict[tuple[str, int], str]]:
     by_alias: dict[str, str] = {}
     by_place: dict[tuple[str, int], str] = {}

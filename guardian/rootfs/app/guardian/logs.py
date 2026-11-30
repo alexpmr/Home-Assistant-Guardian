@@ -183,7 +183,8 @@ PATTERNS: list[Pattern] = [
       "Duas configurações (automações, sensores template etc.) usam o mesmo id/unique_id. O HA carrega a primeira e "
       "ignora a outra a cada início.",
       "Procure o id citado na mensagem nos seus YAML (automations.yaml, packages, configuration.yaml) e troque um deles "
-      "por um valor único. Depois recarregue a configuração.", "ERROR"),
+      "por um valor único. Depois recarregue a configuração. Se o arquivo tiver linhas '- *id001', são cópias da mesma "
+      "automação criadas por âncora YAML: apague essas linhas.", "ERROR"),
     P("automation_invalid", r"(Invalid config for '?automation'?|Automation with alias .+? (could not be validated|failed to setup))", "critical",
       "Automações", "Automação com configuração inválida",
       "A automação não carrega e fica indisponível.", "Corrija a automação no editor; a mensagem indica o campo com problema.", "ERROR"),

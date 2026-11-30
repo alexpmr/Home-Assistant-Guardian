@@ -269,7 +269,7 @@ class Analyzer:
                       self.check_scripts, self.check_updates, self.check_backups,
                       self.check_logs, self.check_database, self.check_custom_components,
                       self.check_yaml_config, self.check_unused_integrations,
-                      self.check_unused_addons, self.check_hacs):
+                      self.check_unused_addons, self.check_hacs, self.check_v06):
             try:
                 check()
             except Exception as err:  # noqa: BLE001 - uma checagem não derruba o relatório
@@ -331,31 +331,33 @@ class Analyzer:
                      items=[f"{s.get('type')} ({s.get('context')}{': ' + s['reference'] if s.get('reference') else ''})" for s in sugg])
 
     def check_repairs(self) -> None:
-        active = [i for i in self.s.get("repairs") or [] if not i.get("dismissed_version") and not i.get("ignored")]
-        for issue in active:
-            sev = {"critical": "critical", "error": "critical", "warning": "warning"}.get(issue.get("severity"), "warning")
-            title = issue.get("translation_key") or issue.get("issue_id")
-            self.add(sev, "Reparos", f"[{issue.get('domain')}] {title}",
-                     actions=[A.ignore_repair(issue.get("domain"), issue.get("issue_id"), str(title))]
-                     if issue.get("issue_id") else None,
-                     detail=", ".join(f"{k}={v}" for k, v in (issue.get("translation_placeholders") or {}).items()),
-                     suggestion=("Mais informações: " + issue["learn_more_url"]) if issue.get("learn_more_url")
-                     else "Abra Configurações > Reparos para resolver.")
+        from .checks2 import repairs_grouped
+        repairs_grouped(self)
 
     def check_integrations(self) -> None:
         bad, disabled = [], []
         bad_actions, disabled_actions = [], []
+        bad_details: dict[str, dict] = {}
+        bad_links: dict[str, str] = {}
+        from .checks2 import entry_advice
         for e in self.entries.values():
             label = f"{e.get('title')} [{e.get('domain')}]"
+            if e.get("source") == "ignore":
+                continue  # descoberta ignorada fica not_loaded por definição: não é falha nem integração desativada
             if e.get("disabled_by"):
                 disabled.append(label)
                 disabled_actions.append(A.delete_entry(e["entry_id"], label))
             elif e.get("state") in BAD_ENTRY_STATES:
                 bad_actions.append(A.reload_entry(e["entry_id"], label))
                 reason = e.get("reason") or ""
-                bad.append(f"{label}: {ENTRY_STATE_LABEL.get(e['state'], e['state'])}{' — ' + reason if reason else ''}")
+                text = f"{label}: {ENTRY_STATE_LABEL.get(e['state'], e['state'])}{' — ' + reason if reason else ''}"
+                bad.append(text)
+                log_text = " ".join(g["example"] for g in self.log_analysis()["groups"] if g.get("component") == e.get("domain"))
+                bad_details[text] = entry_advice(e, log_text)
+                bad_links[text] = f"/config/integrations/integration/{e.get('domain')}"
         if bad:
             self.add("critical", "Integrações", f"{len(bad)} integração(ões) com falha", items=bad, actions=bad_actions,
+                     item_details=bad_details, item_links=bad_links,
                      suggestion="Verifique credenciais/rede do dispositivo ou recarregue a integração.")
         if disabled:
             self.add("suggestion", "Integrações", f"{len(disabled)} integração(ões) desativada(s)", items=disabled,
@@ -467,6 +469,7 @@ class Analyzer:
             return
         self._check_unavailable_automations()
         self._check_duplicate_automation_ids()
+        self._check_yaml_anchor_repeats()
         off = [self.name_of(e) for e, st in autos.items() if st.get("state") == "off"]
         if off:
             self.add("info", "Automações", f"{len(off)} automação(ões) desligada(s)", items=off,
@@ -560,6 +563,35 @@ class Analyzer:
         self.add("critical", "Automações", f"{len(dups)} id(s) de automação duplicado(s): automações ignoradas",
                  items=items, item_details=details, links=[{"label": "Recarregar automações", "href": "/developer-tools/yaml"}])
 
+    def _check_yaml_anchor_repeats(self) -> None:
+        from .autodiag import anchor_repeats
+        reps = anchor_repeats((self.s.get("files") or {}).get("yaml") or {})
+        if not reps:
+            return
+        items, details = [], {}
+        for r in reps:
+            n = len(r["ref_lines"])
+            label = f"{r['alias'] or r['id'] or r['anchor']} ({r['path']}:{r['def_line'] or '?'}) repetida {n}x por *{r['anchor']}"
+            items.append(label)
+            lines_txt = ", ".join(str(x) for x in r["ref_lines"])
+            details[label] = {
+                "what": f"O arquivo tem a âncora '&{r['anchor']}' e {n} linha(s) '- *{r['anchor']}', que criam cópias "
+                        f"idênticas do mesmo item (mesmo id). O HA carrega um e ignora as cópias, avisando no log que o id já existe.",
+                "fix": f"Apague as linhas {lines_txt} ('- *{r['anchor']}') de {r['path']} e tire o '&{r['anchor']}' da linha "
+                       f"{r['def_line']}. Depois recarregue as automações/scripts.",
+                "file": r["path"], "line": r["def_line"], "snippet": r["snippet"]}
+        self.add("warning", "Automações", f"{len(reps)} item(ns) repetido(s) por âncora YAML (*id)",
+                 detail="Cópias criadas por âncoras YAML, não automações diferentes com o mesmo id.",
+                 items=items, item_details=details, links=[{"label": "Recarregar automações", "href": "/developer-tools/yaml"}])
+
+    def check_v06(self) -> None:
+        from . import checks2 as C
+        for fn in (C.custom_not_configured, C.public_files, C.statistics, C.assist_pipelines, C.dashboards):
+            try:
+                fn(self)
+            except Exception as err:  # noqa: BLE001
+                self.add("info", "Guardian", f"Checagem {fn.__name__} falhou", str(err))
+
     def check_scripts(self) -> None:
         configs = self.s.get("script_configs") or {}
         broken = self._check_references("script", configs)
@@ -602,6 +634,11 @@ class Analyzer:
         backup_now = A.supervisor("Criar backup completo agora", "POST", "/backups/new/full",
                                   "ha backups new --name \"Guardian\"", body={"name": f"Guardian {self.now:%Y-%m-%d}"})
         backups = (self.s.get("backups") or {}).get("backups", [])
+        # backup/info (Core) traz os agentes de cada backup: hassio.local, cloud.cloud, NAS... Prefere essa fonte.
+        info_backups = (self.s.get("backup_info") or {}).get("backups") or []
+        if info_backups:
+            backups = [{"date": b.get("date"), "locations": list((b.get("agents") or {}).keys()) or b.get("agent_ids") or []}
+                       for b in info_backups]
         if not backups:
             self.add("critical", "Backups", "Nenhum backup encontrado", actions=[backup_now],
                      suggestion="Configure backups automáticos em Configurações > Sistema > Backups, com cópia externa.")
@@ -611,7 +648,7 @@ class Analyzer:
             self.add("warning", "Backups", f"Último backup há {(self.now - latest).days} dias", actions=[backup_now],
                      suggestion="Ative backups automáticos diários.")
         locations = {loc for b in backups for loc in (b.get("locations") or [b.get("location")])}
-        if locations <= {None, ".local"}:
+        if locations <= {None, ".local", "hassio.local", "backup.local"}:
             self.add("warning", "Backups", "Backups apenas no próprio dispositivo",
                      suggestion="Adicione um local externo (NAS, Google Drive, Home Assistant Cloud); se o disco falhar, perde tudo.")
 
@@ -629,6 +666,8 @@ class Analyzer:
         return self._log_analysis
 
     def check_logs(self) -> None:
+        from .checks2 import template_origins
+        template_origins(self)
         groups = self.log_analysis()["groups"]
         by_pattern: dict[str, list[dict]] = defaultdict(list)
         unknown_errors = []
