@@ -1,10 +1,16 @@
 # Home Assistant Guardian
 
+[![Instalações](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Faddons.json&query=%24.ad87fbfb_guardian.total&label=instala%C3%A7%C3%B5es&color=0b73d9&cacheSeconds=86400)](https://analytics.home-assistant.io/)
+[![Versão](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Falexpmr%2FHome-Assistant-Guardian%2Fmain%2Fguardian%2Fconfig.yaml&query=%24.version&label=vers%C3%A3o)](guardian/CHANGELOG.md)
+
 <img src="guardian/logo.png" alt="Guardian" width="250">
 
 Add-on para o Home Assistant que varre toda a instalação e gera uma **documentação completa e profissional**:
 sistema, integrações, áreas, dispositivos, entidades, automações, scripts, cenas, add-ons e arquivos de
 configuração YAML, com **diagnóstico de problemas** e **sugestões de melhoria**.
+
+> O contador de instalações vem do [Analytics do Home Assistant](https://analytics.home-assistant.io/) e conta só
+> quem tem o compartilhamento de uso ativado (Configurações > Sistema > Analytics). O número real é maior.
 
 Veja um exemplo de relatório gerado com dados fictícios em [`docs/exemplo/`](docs/exemplo/guardian-report.md).
 

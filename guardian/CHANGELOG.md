@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+- Corrigido: os botões de correção do painel não faziam nada (um erro de JavaScript impedia o script do painel de
+  rodar; também afetava os filtros). Isso incluía recarregar integrações e remover entidades órfãs.
+- Ações destrutivas agora confirmam no próprio botão (clique de novo para confirmar), sem depender de diálogos do
+  navegador, que o iframe do Ingress pode bloquear.
+- Novo botão "Remover todas as entidades órfãs".
+- Botão **Processar novamente** no painel (e no aviso depois de cada correção): refaz a varredura e recarrega a página.
+- Todo achado agora tem um botão de correção ou um link para a tela do HA onde se resolve, e os itens linkam direto
+  para a automação, o script, o dispositivo ou a integração.
+- Análise de logs: todo erro, inclusive os não reconhecidos, diz o que fazer, conforme a origem (integração,
+  integração personalizada, add-on ou Supervisor), com links para a integração, a documentação e as issues; os
+  achados de log oferecem recarregar as integrações envolvidas.
+
 ## 0.3.0
 - Nova logo (ícone, logo do add-on e cabeçalho do painel).
 - Correções direto no painel: botões para recarregar integração com falha, remover integração, remover entidade órfã,

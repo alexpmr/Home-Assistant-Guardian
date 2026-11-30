@@ -99,8 +99,7 @@ class GuardianApp:
         return await handler(request)
 
     async def index(self, request: web.Request) -> web.Response:
-        actions = ('<div class="actions"><form method="post" action="scan" style="display:inline">'
-                   '<button type="submit">Varrer agora</button></form>'
+        actions = ('<div class="actions"><button data-rescan>🔄 Processar novamente</button>'
                    '<a href="download/md">Baixar Markdown</a><a href="download/html">Baixar HTML</a>'
                    '<a href="download/json">Baixar dados (JSON)</a>'
                    '<a href="download/zip">Baixar ZIP da configuração</a></div>')
@@ -114,7 +113,8 @@ class GuardianApp:
 
     async def trigger_scan(self, request: web.Request) -> web.Response:
         if not self.scanning:
-            asyncio.create_task(self.scan())
+            self.scanning = True  # já aparece em /status antes de a tarefa começar
+            self._task = asyncio.create_task(self.scan())
         return web.Response(content_type="text/html", text=_simple_page(
             "Varredura iniciada. Esta página volta ao relatório quando terminar.", refresh=True))
 
@@ -132,7 +132,7 @@ class GuardianApp:
 
         action = self.actions.get(request.match_info["id"])
         if action is None:
-            return web.json_response({"ok": False, "message": "Ação desconhecida ou desatualizada. Varra de novo."}, status=404)
+            return web.json_response({"ok": False, "message": "Ação desconhecida ou desatualizada. Clique em Processar novamente."}, status=404)
         try:
             body = await request.json()
         except Exception:  # noqa: BLE001
@@ -166,7 +166,7 @@ class GuardianApp:
 def _simple_page(message: str, refresh: bool = False, button: bool = False) -> str:
     script = ("<script>setInterval(async()=>{const r=await fetch('status');const s=await r.json();"
               "if(!s.scanning)location.href='./'},3000)</script>") if refresh else ""
-    btn = '<form method="post" action="scan"><button type="submit">Varrer agora</button></form>' if button else ""
+    btn = '<form method="post" action="scan"><button type="submit">Processar agora</button></form>' if button else ""
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Guardian</title>'
             f'<style>body{{font:16px system-ui;display:grid;place-items:center;min-height:90vh;background:var(--bg,#f6f7f9);color:var(--fg,#1c2330)}}'
             f'@media (prefers-color-scheme:dark){{body{{background:#11151b;color:#e6e9ee}}}}button{{font:inherit;padding:8px 16px}}</style>'

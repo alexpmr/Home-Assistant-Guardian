@@ -214,6 +214,7 @@ def test_panel_runs_actions_and_exports(snapshot, tmp_path, monkeypatch):
         try:
             page = await (await client.get("/")).text()
             assert 'class="live"' in page and 'data-action="' in page and "Exportar PDF" in page
+            assert "data-rescan" in page and "Processar novamente" in page
             mock_ha.CALLS.clear()
             by_label = {a["label"]: a for a in state.actions.values()}
             reload_id = next(a["id"] for l, a in by_label.items() if l.startswith("Recarregar Tuya"))
@@ -241,3 +242,38 @@ def test_panel_runs_actions_and_exports(snapshot, tmp_path, monkeypatch):
             await client.close()
             await ha.close()
     asyncio.run(run())
+
+
+def test_every_finding_has_fix_path(result):
+    for f in result["findings"]:
+        if f["category"] == "Guardian":
+            continue
+        assert f["actions"] or f["links"], f["title"]
+    auto = _finding(result, "nunca disparada")
+    assert any(h.startswith("/config/automation/edit/") for h in auto["item_links"].values())
+    offline = _finding(result, "dispositivo(s) offline")
+    assert all(h.startswith("/config/devices/device/") for h in offline["item_links"].values())
+    orphans = _finding(result, "entidade(s) órfã(s)")
+    assert orphans["actions"][0]["kind"] in ("ws", "ws_multi")
+
+
+def test_log_groups_say_what_to_do(result):
+    for g in result["inventory"]["logs"]["groups"]:
+        assert g["fix"], g["title"]
+    unknown = next(g for g in result["inventory"]["logs"]["groups"] if g["logger"] == "custom_components.meu_inversor")
+    assert "HACS" in unknown["fix"] and any("/config/integrations/integration/meu_inversor" == l["href"] for l in unknown["links"])
+    logs_finding = _finding(result, "sem diagnóstico automático")
+    assert logs_finding["links"]
+
+
+def test_panel_scripts_are_valid(snapshot, tmp_path):
+    """THEME_JS e JS rodam no mesmo escopo global: uma const repetida quebra todos os botões."""
+    import re
+    from guardian.report import JS, THEME_JS
+    top_js = set(re.findall(r"^(?:const|let|async function|function)\s+([A-Za-z_$][\w$]*)", JS, re.M))
+    top_theme = set(re.findall(r"^(?:const|let|async function|function)\s+([A-Za-z_$][\w$]*)", THEME_JS, re.M))
+    assert not (top_js & top_theme)
+    assert "window.confirm" not in JS          # o iframe do Ingress pode bloquear diálogos
+    out = write_reports(snapshot, {"output_dir": str(tmp_path)})
+    html = (tmp_path / "guardian-report.html").read_text(encoding="utf-8")
+    assert 'class="ha"' in html and 'target="_top"' in html

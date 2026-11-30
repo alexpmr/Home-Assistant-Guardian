@@ -37,7 +37,10 @@ com diagnóstico de problemas e sugestões de melhoria.
 ## Correções pelo painel
 
 No painel do Guardian, cada problema que tem correção automática mostra botões (🔧 ação simples, 🗑️ ação que
-apaga algo e pede confirmação). Depois de corrigir, clique em **Varrer agora** para atualizar o relatório.
+apaga algo: o primeiro clique pede confirmação e o segundo executa). Depois de corrigir, clique em
+**Processar novamente** para atualizar o relatório. Os problemas sem correção automática trazem links (↪) que abrem a
+tela do HA onde se resolve, e os itens da lista linkam direto para a automação, o dispositivo ou a integração.
+Na seção **Análise de logs**, cada erro explica o que fazer e traz links para a integração, a documentação e as issues.
 Os botões só executam ações geradas pela última varredura. Em "Como corrigir à mão" aparece o equivalente na
 interface, na linha de comando (`ha ...`) ou em YAML.
 
@@ -57,7 +60,7 @@ interface, na linha de comando (`ha ...`) ou em YAML.
 
 ## Onde ver o relatório
 
-- **Painel "Guardian"** na barra lateral (Ingress), com botão "Varrer agora" e downloads.
+- **Painel "Guardian"** na barra lateral (Ingress), com botão "Processar novamente" e downloads.
 - Arquivos em `/share/guardian/` (acessíveis pelo Samba em `\\HOMEASSISTANT\share\guardian`):
   - `guardian-report.md` e `guardian-report.html`: a documentação
   - `guardian-snapshot.json`: dados brutos coletados

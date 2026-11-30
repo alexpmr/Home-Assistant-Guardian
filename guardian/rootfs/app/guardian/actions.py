@@ -13,14 +13,14 @@ from typing import Any
 
 import aiohttp
 
-KINDS = {"ws", "core_rest", "supervisor"}
+KINDS = {"ws", "ws_multi", "core_rest", "supervisor"}
 
 
 @dataclass
 class Action:
     label: str                 # texto do botão
     kind: str                  # ws | core_rest | supervisor
-    payload: dict[str, Any]    # ws: mensagem; rest: {"method", "path", "json"}
+    payload: dict[str, Any]    # ws: mensagem; ws_multi: {"messages": [...]}; rest: {"method", "path", "json"}
     command: str               # equivalente para fazer à mão (CLI, YAML ou caminho na interface)
     destructive: bool = False
     confirm: str = ""          # texto da confirmação (destrutivas)
@@ -56,6 +56,13 @@ def remove_entity(entity_id: str) -> Action:
     return Action(f"Remover {entity_id}", "ws", {"type": "config/entity_registry/remove", "entity_id": entity_id},
                   f"Configurações > Entidades > {entity_id} > ⚙ > Excluir", destructive=True,
                   confirm=f"Remover a entidade órfã {entity_id} do registro?")
+
+
+def remove_entities(entity_ids: list[str]) -> Action:
+    return Action(f"Remover todas as {len(entity_ids)} entidades órfãs", "ws_multi",
+                  {"messages": [{"type": "config/entity_registry/remove", "entity_id": e} for e in entity_ids]},
+                  "Configurações > Entidades > filtro 'Não fornecida' > selecionar todas > Excluir selecionadas",
+                  destructive=True, confirm=f"Remover as {len(entity_ids)} entidades órfãs do registro?")
 
 
 def call_service(label: str, domain: str, service: str, data: dict | None = None,
@@ -105,15 +112,25 @@ async def execute(action: dict[str, Any], token: str, supervisor_url: str) -> di
     kind, payload = action["kind"], action["payload"]
     headers = {"Authorization": f"Bearer {token}"}
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=300)) as session:
-        if kind == "ws":
+        if kind in ("ws", "ws_multi"):
             ws = HAWebSocket(session, supervisor_url.replace("http", "ws", 1) + "/core/websocket", token)
             await ws.connect()
+            done, errors = 0, []
             try:
-                msg = dict(payload)
-                result = await ws.call(msg.pop("type"), **msg)
+                for msg in (payload["messages"] if kind == "ws_multi" else [payload]):
+                    msg = dict(msg)
+                    try:
+                        await ws.call(msg.pop("type"), **msg)
+                        done += 1
+                    except Exception as err:  # noqa: BLE001 - segue com as outras
+                        if kind == "ws":
+                            raise
+                        errors.append(str(err))
             finally:
                 await ws.close()
-            return {"ok": True, "message": "Feito.", "result": result}
+            if errors:
+                return {"ok": done > 0, "message": f"{done} feita(s), {len(errors)} falharam: {errors[0][:200]}"}
+            return {"ok": True, "message": "Feito." if kind == "ws" else f"{done} feita(s)."}
         base = supervisor_url + ("/core" if kind == "core_rest" else "")
         async with session.request(payload["method"], base + payload["path"], headers=headers,
                                    json=payload.get("json")) as resp:

@@ -1,6 +1,6 @@
 # Documentação do Home Assistant — Casa do Alex
 
-_Gerado em 30/11/2026 12:00 · Nota de saúde: **38/100**_
+_Gerado em 30/11/2026 16:03 · Nota de saúde: **38/100**_
 
 ## Sumário
 
@@ -24,7 +24,7 @@ _Gerado em 30/11/2026 12:00 · Nota de saúde: **38/100**_
 
 ## 1. Resumo executivo
 
-Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 12:00. Ele descreve a instalação como ela está agora e lista problemas encontrados e recomendações.
+Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 16:03. Ele descreve a instalação como ela está agora e lista problemas encontrados e recomendações.
 
 | Campo | Valor |
 |---|---|
@@ -100,6 +100,8 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 12:0
 
 > 💡 Atualize os entity_id (provavelmente renomeados ou removidos).
 
+🔗 Abrir Automações (`/config/automation/dashboard`)
+
 ### Crítico · Automações: Ação (serviço) inexistente sendo chamada (1x no log)
 
 Uma automação/script chama uma ação que não existe (integração removida ou nome errado).
@@ -108,11 +110,15 @@ Uma automação/script chama uma ação que não existe (integração removida o
 
 > 💡 Corrija o nome da ação ou reinstale a integração que a fornece.
 
+🔗 Abrir integração automation (`/config/integrations/integration/automation`) · [Documentação de automation](https://www.home-assistant.io/integrations/automation/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22) · Abrir Logs (`/config/logs`)
+
 ### Crítico · Integrações: 1 integração(ões) com falha
 
 - Tuya [tuya]: tentando novamente — Timeout ao conectar na nuvem
 
 > 💡 Verifique credenciais/rede do dispositivo ou recarregue a integração.
+
+🔗 Abrir Dispositivos e serviços (`/config/integrations/dashboard`)
 
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
@@ -126,6 +132,12 @@ A integração não conseguiu iniciar; as entidades dela ficam indisponíveis.
 
 > 💡 Abra Configurações > Dispositivos e serviços e veja o erro da integração. Confira credenciais, IP do dispositivo e conectividade.
 
+🔗 Abrir integração tuya (`/config/integrations/integration/tuya`) · [Documentação de tuya](https://www.home-assistant.io/integrations/tuya/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+tuya%22) · Abrir Logs (`/config/logs`)
+
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Recarregar Tuya [tuya]: `Configurações > Dispositivos e serviços > Tuya [tuya] > ⋮ > Recarregar`
+
 ### Crítico · Sistema: Falta de memória (1x no log)
 
 Um processo foi encerrado por falta de memória.
@@ -134,9 +146,13 @@ Um processo foi encerrado por falta de memória.
 
 > 💡 Veja quais add-ons consomem mais memória e desative os que não usa.
 
+🔗 Abrir add-on core_mosquitto (`/hassio/addon/core_mosquitto/info`) · Log do add-on (`/hassio/addon/core_mosquitto/logs`) · Abrir Logs (`/config/logs`)
+
 ### Alerta · Backups: Último backup há 12 dias
 
 > 💡 Ative backups automáticos diários.
+
+🔗 Abrir Backups (`/config/backup`)
 
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
@@ -146,6 +162,8 @@ Um processo foi encerrado por falta de memória.
 
 > 💡 Adicione um local externo (NAS, Google Drive, Home Assistant Cloud); se o disco falhar, perde tudo.
 
+🔗 Abrir Backups (`/config/backup`)
+
 ### Alerta · Banco de dados: Banco de dados não foi fechado corretamente (1x no log)
 
 O HA foi desligado sem encerrar o banco (queda de energia, desligamento à força ou falta de memória).
@@ -154,11 +172,15 @@ O HA foi desligado sem encerrar o banco (queda de energia, desligamento à forç
 
 > 💡 Use sempre Reiniciar/Desligar pela interface. Considere um nobreak. Se se repetir, verifique memória e cartão SD/SSD.
 
+🔗 Abrir integração recorder (`/config/integrations/integration/recorder`) · [Documentação de recorder](https://www.home-assistant.io/integrations/recorder/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+recorder%22) · Abrir Logs (`/config/logs`)
+
 ### Alerta · Baterias: 1 bateria(s) abaixo de 20%
 
 - Porta cozinha bateria (sensor.porta_cozinha_bateria): 12%
 
 > 💡 Troque as baterias antes que os dispositivos fiquem offline.
+
+🔗 Abrir Entidades (`/config/entities`)
 
 ### Alerta · Dispositivos: 1 dispositivo(s) offline (todas as entidades indisponíveis)
 
@@ -166,16 +188,22 @@ O HA foi desligado sem encerrar o banco (queda de energia, desligamento à forç
 
 > 💡 Verifique energia, bateria ou conectividade; remova os que não existem mais.
 
+🔗 Abrir Dispositivos (`/config/devices/dashboard`)
+
 ### Alerta · Entidades: 2 entidade(s) indisponível(is)
 
 - Tomada cafeteira (switch.tomada_cafeteira)
 - Tomada cafeteira potência (sensor.tomada_cafeteira_potencia)
+
+🔗 Abrir Entidades (`/config/entities`)
 
 ### Alerta · Entidades: 1 entidade(s) órfã(s) (integração não fornece mais)
 
 - Sensor chuva (sensor.antigo_sensor_chuva)
 
 > 💡 Remova-as em Configurações > Entidades (status 'Não fornecida').
+
+🔗 Abrir Entidades (`/config/entities`)
 
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
@@ -189,11 +217,17 @@ A integração faz operações que travam o loop principal do HA, deixando tudo 
 
 > 💡 Atualize a integração. Se já estiver na última versão, abra uma issue no repositório dela.
 
+🔗 Abrir integração meu_inversor (`/config/integrations/integration/meu_inversor`) · [Documentação de meu_inversor](https://www.home-assistant.io/integrations/meu_inversor/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+meu_inversor%22) · Abrir Logs (`/config/logs`)
+
 ### Alerta · Logs: 1 tipo(s) de erro sem diagnóstico automático
 
-Erros que o Guardian ainda não reconhece. Veja a seção Análise de logs para os detalhes.
+Erros que o Guardian ainda não reconhece pelo texto. Cada um traz o que fazer na seção Análise de logs, de acordo com a origem (integração, integração personalizada ou add-on).
 
 - [core] meu_inversor: Coisa estranha que ninguém conhece: código 77 (2x)
+
+> 💡 Comece pelos que se repetem mais: abra a integração (link em cada item), recarregue-a e, se o erro voltar, procure a mensagem na documentação ou nas issues do projeto.
+
+🔗 Abrir integração meu_inversor (`/config/integrations/integration/meu_inversor`) · Abrir HACS (`/hacs/dashboard`) · Abrir Logs (`/config/logs`)
 
 ### Alerta · Rede: Falhas de conexão (tuya) (48x no log)
 
@@ -203,11 +237,19 @@ A integração não alcança o dispositivo ou serviço na rede/internet.
 
 > 💡 Confirme o IP do dispositivo (reserve no roteador), DNS e acesso à internet.
 
+🔗 Abrir integração tuya (`/config/integrations/integration/tuya`) · [Documentação de tuya](https://www.home-assistant.io/integrations/tuya/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+tuya%22) · Abrir Logs (`/config/logs`)
+
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Recarregar Tuya [tuya]: `Configurações > Dispositivos e serviços > Tuya [tuya] > ⋮ > Recarregar`
+
 ### Alerta · Reparos: [homeassistant] deprecated_yaml
 
 integration=mqtt_statestream
 
 > 💡 Mais informações: https://www.home-assistant.io/integrations/mqtt_statestream
+
+🔗 Abrir Reparos (`/config/repairs`)
 
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
@@ -221,15 +263,21 @@ Alguém (ou algum app/dispositivo com senha antiga) está tentando acessar o HA 
 
 > 💡 Se o IP for desconhecido, verifique a exposição na internet. Ative 'ip_ban_enabled' e 'login_attempts_threshold' em http:. Se for um app seu, refaça o login nele.
 
+🔗 Abrir integração http (`/config/integrations/integration/http`) · [Documentação de http](https://www.home-assistant.io/integrations/http/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+http%22) · Abrir Logs (`/config/logs`)
+
 ### Alerta · Segurança: 1 senha(s)/token(s) em texto puro na configuração
 
 - configuration.yaml: sensor.0.password
 
 > 💡 Mova esses valores para secrets.yaml e use '!secret nome'. Eles foram ocultados neste relatório.
 
+🔗 Abrir Logs (`/config/logs`)
+
 ### Alerta · Sistema: Pouco espaço em disco: 3.4 GB livres de 28.0 GB
 
 > 💡 Remova backups antigos, reduza o histórico do recorder (purge_keep_days) ou expanda o disco.
+
+🔗 Abrir Armazenamento (`/config/storage`)
 
 ### Alerta · Templates: Erro em template (1x no log)
 
@@ -238,6 +286,8 @@ Um template acessa algo que não existe ou retorna valor inválido.
 - [core] homeassistant.helpers.template: Template variable warning: 'None' has no attribute 'state' when rendering '{{ states.sensor.x.state }}' (1x)
 
 > 💡 Use default/has_value (ex.: states('x') | float(0)) e teste em Ferramentas do desenvolvedor > Modelo.
+
+🔗 Abrir Logs (`/config/logs`)
 
 ### Sugestão · Add-ons: Add-on usa opções obsoletas — 1 componente(s) (2x no log)
 
@@ -248,11 +298,15 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 
 > 💡 Atualize o add-on; se não houver atualização, avise o autor.
 
+🔗 Log do Supervisor (`/config/logs?provider=supervisor`) · Abrir Logs (`/config/logs`)
+
 ### Sugestão · Atualizações: 1 atualização(ões) disponível(is)
 
 - Home Assistant Core: 2026.11.1 → 2026.11.3
 
 > 💡 Leia as notas de versão (breaking changes) e faça backup antes de atualizar.
+
+🔗 Abrir Atualizações (`/config/updates`)
 
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
@@ -264,11 +318,15 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 
 > 💡 Confira se os gatilhos estão corretos ou se a automação ainda faz sentido.
 
+🔗 Abrir Automações (`/config/automation/dashboard`)
+
 ### Sugestão · Automações: 1 automação(ões) usam gatilhos de dispositivo
 
 - Alerta porta aberta (automation.alerta_porta_aberta)
 
 > 💡 Gatilhos de estado (entity_id) são mais legíveis e sobrevivem à troca do dispositivo.
+
+🔗 Abrir Automações (`/config/automation/dashboard`)
 
 ### Sugestão · Dispositivos: 2 dispositivo(s) sem área
 
@@ -277,15 +335,21 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 
 > 💡 Atribuir áreas melhora painéis, Assist e automações por área.
 
+🔗 Abrir Dispositivos (`/config/devices/dashboard`)
+
 ### Sugestão · Documentação: 3 automação(ões) sem descrição
 
 > 💡 Uma descrição curta explica o 'porquê' da automação para o futuro você.
+
+🔗 Abrir Automações (`/config/automation/dashboard`)
 
 ### Sugestão · Integrações: 1 integração(ões) desativada(s)
 
 - Google Cast [cast]
 
 > 💡 Se não são mais usadas, remova-as para manter a instalação limpa.
+
+🔗 Abrir Dispositivos e serviços (`/config/integrations/dashboard`)
 
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
@@ -297,6 +361,8 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 
 > 💡 Provavelmente sobras de testes ou de equipamentos que não existem mais. Remova se não usa.
 
+🔗 Abrir Dispositivos e serviços (`/config/integrations/dashboard`)
+
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
 - Remover Shelly antigo [shelly] ⚠️: `Configurações > Dispositivos e serviços > Shelly antigo [shelly] > ⋮ > Excluir`
@@ -306,6 +372,8 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 - File editor (core_configurator) — parado, início ?
 
 > 💡 Add-ons parados ocupam espaço e entram nos backups. Desinstale os que não usa.
+
+🔗 Abrir Add-ons (`/hassio/dashboard`)
 
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
@@ -318,6 +386,8 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 
 > 💡 Itens do HACS sem uso deixam o boot mais lento e podem quebrar em atualizações.
 
+🔗 Abrir HACS (`/hacs/dashboard`)
+
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
 - Remover mini-graph-card do HACS ⚠️: `HACS > mini-graph-card > ⋮ > Remover`
@@ -326,6 +396,8 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 ### Sugestão · Supervisor: 1 sugestão(ões) do Supervisor
 
 - clear_full_backup (system)
+
+🔗 Abrir Reparos (`/config/repairs`)
 
 **Como corrigir (pelo painel do Guardian ou à mão):**
 
@@ -337,11 +409,15 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 
 > 💡 Se não são mais necessárias, apague-as.
 
+🔗 Abrir Automações (`/config/automation/dashboard`)
+
 ### Informação · Configuração YAML: 1 segredo(s) definido(s) e não usado(s) nos YAML
 
 - old_api_key
 
 > 💡 Podem ser usados por add-ons ou ter sobrado de configurações antigas.
+
+🔗 Abrir Ferramentas > YAML (`/developer-tools/yaml`)
 
 ### Informação · Integrações: Integrações personalizadas carregadas (1x no log)
 
@@ -351,11 +427,15 @@ Integrações de terceiros não são testadas pelo Home Assistant.
 
 > 💡 Mantenha-as atualizadas e remova as que não usa.
 
+🔗 Abrir integração hacs (`/config/integrations/integration/hacs`) · [Documentação de hacs](https://www.home-assistant.io/integrations/hacs/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+hacs%22) · Abrir Logs (`/config/logs`)
+
 ### Informação · Integrações: 1 integração(ões) personalizada(s) (custom_components)
 
 - HACS [hacs] 2.0.1
 
 > 💡 Integrações personalizadas são a causa mais comum de quebras após atualizações.
+
+🔗 Abrir Dispositivos e serviços (`/config/integrations/dashboard`)
 
 <a id="integracoes"></a>
 
@@ -619,13 +699,15 @@ Linhas recentes dos logs do Core, do Supervisor e dos add-ons. Mensagens iguais 
 | Informação | Home Assistant Core | hacs | WARNING | 3 | — | Rate limit reached |
 | Informação | Home Assistant Core | homeassistant.loader | WARNING | 1 | 29/11/2026 22:00 | We found a custom integration hacs which has not been tested by Home Assistant. This component might cause stability problems |
 
-### Diagnóstico dos problemas reconhecidos
+### O que fazer em cada problema
 
 #### Crítico · Falha ao iniciar integração tuya (1x)
 
 A integração não conseguiu iniciar; as entidades dela ficam indisponíveis.
 
 **Como corrigir:** Abra Configurações > Dispositivos e serviços e veja o erro da integração. Confira credenciais, IP do dispositivo e conectividade.
+
+🔗 Abrir integração tuya (`/config/integrations/integration/tuya`) · [Documentação de tuya](https://www.home-assistant.io/integrations/tuya/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+tuya%22)
 
 | Campo | Valor |
 |---|---|
@@ -647,6 +729,8 @@ Uma automação/script chama uma ação que não existe (integração removida o
 
 **Como corrigir:** Corrija o nome da ação ou reinstale a integração que a fornece.
 
+🔗 Abrir integração automation (`/config/integrations/integration/automation`) · [Documentação de automation](https://www.home-assistant.io/integrations/automation/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+automation%22)
+
 | Campo | Valor |
 |---|---|
 | Fonte | Home Assistant Core |
@@ -663,6 +747,8 @@ Alerta porta aberta: Error executing script. Service not found for call_service 
 Um processo foi encerrado por falta de memória.
 
 **Como corrigir:** Veja quais add-ons consomem mais memória e desative os que não usa.
+
+🔗 Abrir add-on core_mosquitto (`/hassio/addon/core_mosquitto/info`) · Log do add-on (`/hassio/addon/core_mosquitto/logs`)
 
 | Campo | Valor |
 |---|---|
@@ -681,6 +767,8 @@ A integração não alcança o dispositivo ou serviço na rede/internet.
 
 **Como corrigir:** Confirme o IP do dispositivo (reserve no roteador), DNS e acesso à internet.
 
+🔗 Abrir integração tuya (`/config/integrations/integration/tuya`) · [Documentação de tuya](https://www.home-assistant.io/integrations/tuya/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+tuya%22)
+
 | Campo | Valor |
 |---|---|
 | Fonte | Home Assistant Core |
@@ -698,6 +786,8 @@ Alguém (ou algum app/dispositivo com senha antiga) está tentando acessar o HA 
 
 **Como corrigir:** Se o IP for desconhecido, verifique a exposição na internet. Ative 'ip_ban_enabled' e 'login_attempts_threshold' em http:. Se for um app seu, refaça o login nele.
 
+🔗 Abrir integração http (`/config/integrations/integration/http`) · [Documentação de http](https://www.home-assistant.io/integrations/http/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+http%22)
+
 | Campo | Valor |
 |---|---|
 | Fonte | Home Assistant Core |
@@ -709,11 +799,32 @@ Alguém (ou algum app/dispositivo com senha antiga) está tentando acessar o HA 
 Login attempt or request with invalid authentication from 203.0.113.7 (203.0.113.7). Requested URL: '/api/'.
 ```
 
+#### Alerta · Erro em meu_inversor (2x)
+
+Erro na integração personalizada 'meu_inversor' (instalada pelo HACS ou à mão, sem suporte oficial).
+
+**Como corrigir:** 1) Atualize 'meu_inversor' pelo HACS e reinicie o HA. 2) Recarregue a integração. 3) Se continuar, procure a mensagem nas issues do repositório dela (link no HACS > ⋮ > Repositório) e abra uma issue com este trecho do log. 4) Se não usa mais, remova-a.
+
+🔗 Abrir integração meu_inversor (`/config/integrations/integration/meu_inversor`) · Abrir HACS (`/hacs/dashboard`)
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | custom_components.meu_inversor |
+| Ocorrências | 2 |
+| Período | 29/11/2026 22:07 a 29/11/2026 22:08 |
+
+```text
+Coisa estranha que ninguém conhece: código 77
+```
+
 #### Alerta · Banco de dados não foi fechado corretamente (1x)
 
 O HA foi desligado sem encerrar o banco (queda de energia, desligamento à força ou falta de memória).
 
 **Como corrigir:** Use sempre Reiniciar/Desligar pela interface. Considere um nobreak. Se se repetir, verifique memória e cartão SD/SSD.
+
+🔗 Abrir integração recorder (`/config/integrations/integration/recorder`) · [Documentação de recorder](https://www.home-assistant.io/integrations/recorder/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+recorder%22)
 
 | Campo | Valor |
 |---|---|
@@ -749,6 +860,8 @@ A integração faz operações que travam o loop principal do HA, deixando tudo 
 
 **Como corrigir:** Atualize a integração. Se já estiver na última versão, abra uma issue no repositório dela.
 
+🔗 Abrir integração meu_inversor (`/config/integrations/integration/meu_inversor`) · [Documentação de meu_inversor](https://www.home-assistant.io/integrations/meu_inversor/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+meu_inversor%22)
+
 | Campo | Valor |
 |---|---|
 | Fonte | Home Assistant Core |
@@ -765,6 +878,8 @@ Detected blocking call to open with args ('/config/x',) inside the event loop by
 O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de funcionar em versões futuras.
 
 **Como corrigir:** Atualize o add-on; se não houver atualização, avise o autor.
+
+🔗 Log do Supervisor (`/config/logs?provider=supervisor`)
 
 | Campo | Valor |
 |---|---|
@@ -783,6 +898,8 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 
 **Como corrigir:** Atualize o add-on; se não houver atualização, avise o autor.
 
+🔗 Log do Supervisor (`/config/logs?provider=supervisor`)
+
 | Campo | Valor |
 |---|---|
 | Fonte | Supervisor |
@@ -794,11 +911,32 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 App 'Home Assistant Google Drive Backup' uses deprecated 'arch' values: ['armhf', 'armv7', 'i386']
 ```
 
+#### Informação · Aviso em hacs (3x)
+
+Erro na integração personalizada 'hacs' (instalada pelo HACS ou à mão, sem suporte oficial).
+
+**Como corrigir:** 1) Atualize 'hacs' pelo HACS e reinicie o HA. 2) Recarregue a integração. 3) Se continuar, procure a mensagem nas issues do repositório dela (link no HACS > ⋮ > Repositório) e abra uma issue com este trecho do log. 4) Se não usa mais, remova-a.
+
+🔗 Abrir integração hacs (`/config/integrations/integration/hacs`) · Abrir HACS (`/hacs/dashboard`)
+
+| Campo | Valor |
+|---|---|
+| Fonte | Home Assistant Core |
+| Logger | custom_components.hacs |
+| Ocorrências | 3 |
+| Período | — a — |
+
+```text
+Rate limit reached
+```
+
 #### Informação · Integrações personalizadas carregadas (1x)
 
 Integrações de terceiros não são testadas pelo Home Assistant.
 
 **Como corrigir:** Mantenha-as atualizadas e remova as que não usa.
+
+🔗 Abrir integração hacs (`/config/integrations/integration/hacs`) · [Documentação de hacs](https://www.home-assistant.io/integrations/hacs/) · [Procurar nas issues do HA](https://github.com/home-assistant/core/issues?q=is%3Aissue+label%3A%22integration%3A+hacs%22)
 
 | Campo | Valor |
 |---|---|
