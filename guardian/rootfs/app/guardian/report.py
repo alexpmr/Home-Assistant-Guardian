@@ -6,6 +6,7 @@ renderizado nos dois formatos, para que Markdown e HTML tenham o mesmo conteúdo
 from __future__ import annotations
 
 import html
+from pathlib import Path
 import json
 from datetime import datetime
 from typing import Any
@@ -143,6 +144,18 @@ def build_document(result: dict[str, Any], options: dict[str, Any] | None = None
              [[a["name"], _s(a["version"]), a["version_latest"] if a["update_available"] else "—", _s(a["state"]),
                _s(a["boot"]), _yn(a["auto_update"])] for a in inv["addons"]])]))
 
+    # Painéis e HACS
+    if inv.get("dashboards"):
+        sections.append(("paineis", f"Painéis ({len(inv['dashboards'])})", [
+            ("table", ["Painel", "Caminho", "Modo", "Abas", "Cards"],
+             [[_s(d["title"]), d["url_path"], _s(d["mode"]), d["views"], d["cards"]] for d in inv["dashboards"]])]))
+    if inv.get("hacs"):
+        cat = {"integration": "Integração", "plugin": "Card do painel", "theme": "Tema", "template": "Template",
+               "python_script": "Script Python", "appdaemon": "AppDaemon"}
+        sections.append(("hacs", f"HACS ({len(inv['hacs'])})", [
+            ("table", ["Item", "Tipo", "Versão"],
+             [[_s(h["name"]), cat.get(h["category"], _s(h["category"])), _s(h["version"])] for h in inv["hacs"]])]))
+
     # Análise de logs
     logs = inv.get("logs") or {}
     if logs.get("stats"):
@@ -253,6 +266,12 @@ def _md_blocks(blocks: list[Block], level: int = 3) -> list[str]:
                     out.append("")
                 if f["suggestion"]:
                     out += [f"> 💡 {f['suggestion']}", ""]
+                if f.get("actions"):
+                    out += ["**Como corrigir (pelo painel do Guardian ou à mão):**", ""]
+                    for a in f["actions"][:50]:
+                        out += [f"- {a['label']}{' ⚠️' if a['destructive'] else ''}: " +
+                                ("`" + a["command"].replace(chr(10), " · ") + "`")]
+                    out.append("")
         elif kind == "details":
             out += [f"{'#' * (level + 1)} {b[1]}", ""] + _md_blocks(b[2], level + 2)
     return out
@@ -314,10 +333,28 @@ def _html_blocks(blocks: list[Block]) -> str:
                     + (f"<p>{_e(f['detail'])}</p>" if f["detail"] else "")
                     + (f'<details{" open" if len(f["items"]) <= 8 else ""}><summary>{len(f["items"])} item(ns)</summary><ul>{items}</ul></details>' if items else "")
                     + (f'<p class="tip">💡 {_e(f["suggestion"])}</p>' if f["suggestion"] else "")
+                    + _html_actions(f.get("actions") or [])
                     + "</article>")
         elif kind == "details":
             out.append(f"<details class=\"block\"><summary>{_e(b[1])}</summary>{_html_blocks(b[2])}</details>")
     return "\n".join(out)
+
+
+def _html_actions(actions: list[dict]) -> str:
+    if not actions:
+        return ""
+    buttons = "".join(
+        f'<button class="fix{" danger" if a["destructive"] else ""}" data-action="{_e(a["id"])}" '
+        f'data-confirm="{_e(a["confirm"])}">{"🗑️ " if a["destructive"] else "🔧 "}{_e(a["label"])}</button>'
+        for a in actions)
+    cmds = "\n\n".join(f"# {a['label']}\n{a['command']}" for a in actions)
+    return (f'<div class="fixes live-only">{buttons}</div>'
+            f'<details class="cmds"><summary>Como corrigir à mão ({len(actions)})</summary>'
+            f'<pre class="code"><code>{_e(cmds)}</code></pre></details>')
+
+
+LOGO_SVG = (Path(__file__).with_name("icon.svg").read_text(encoding="utf-8")
+            if Path(__file__).with_name("icon.svg").exists() else "")
 
 
 CSS = """
@@ -351,11 +388,24 @@ pre.code{background:var(--code);padding:12px;border-radius:8px;overflow:auto;fon
 details.block{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}details.block>summary{cursor:pointer;font-weight:600}
 .actions{margin-top:8px}.actions a,.actions button{font:inherit;font-size:13px;color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;text-decoration:none;margin-right:6px}
 @media (max-width:860px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}section{padding:16px}}
-@media print{nav,.filter,.chips,.actions{display:none}.layout{display:block}section{break-inside:avoid-page;border:0}details{display:block}details>*{display:block}}
+.live-only{display:none}body.live .live-only{display:flex}
+.fixes{gap:6px;flex-wrap:wrap;margin-top:8px}.fix{font:inherit;font-size:13px;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:6px;padding:4px 10px;cursor:pointer}
+.fix.danger{border-color:var(--crit);color:var(--crit)}.fix[disabled]{opacity:.6;cursor:default}.fix.done{border-color:#2e9e5b;color:#2e9e5b}
+details.cmds{margin-top:6px;font-size:13px}details.cmds summary{cursor:pointer;color:var(--muted)}
+nav .brand{display:flex;align-items:center;gap:8px}nav .brand svg{width:34px;height:34px}
+#toast{position:fixed;bottom:16px;right:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.25);display:none;max-width:420px}
+@media print{nav,.filter,.chips,.actions,.fixes,#toast{display:none!important}.layout{display:block}section{break-inside:avoid-page;border:0}details{display:block}details>*{display:block}}
 """
 
 # Segue o tema do HA: o painel Ingress roda na mesma origem do HA, então dá para ler o tema da janela pai.
 THEME_JS = """
+const toast=(m)=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',6000)};
+document.querySelectorAll('button.fix').forEach(b=>b.addEventListener('click',async()=>{
+ const c=b.dataset.confirm; if(c&&!window.confirm(c))return;
+ b.disabled=true;const old=b.textContent;b.textContent='⏳ '+old.slice(2);
+ try{const r=await fetch('action/'+b.dataset.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});
+  const j=await r.json(); if(j.ok){b.textContent='✓ '+old.slice(2);b.classList.add('done');toast(j.message+' Clique em "Varrer agora" para atualizar o relatório.')}
+  else{b.disabled=false;b.textContent=old;toast('Erro: '+j.message)}}catch(e){b.disabled=false;b.textContent=old;toast('Erro: '+e)}}));
 (function(){try{const p=window.parent;if(!p||p===window)return;
 const ha=p.document.querySelector('home-assistant');const dark=ha&&ha.hass&&ha.hass.themes&&ha.hass.themes.darkMode;
 const root=document.documentElement;if(typeof dark==='boolean')root.dataset.theme=dark?'dark':'light';
@@ -366,6 +416,13 @@ for(const k in map){const v=cs.getPropertyValue(map[k]).trim();if(v)root.style.s
 """
 
 JS = """
+const toast=(m)=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',6000)};
+document.querySelectorAll('button.fix').forEach(b=>b.addEventListener('click',async()=>{
+ const c=b.dataset.confirm; if(c&&!window.confirm(c))return;
+ b.disabled=true;const old=b.textContent;b.textContent='⏳ '+old.slice(2);
+ try{const r=await fetch('action/'+b.dataset.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});
+  const j=await r.json(); if(j.ok){b.textContent='✓ '+old.slice(2);b.classList.add('done');toast(j.message+' Clique em "Varrer agora" para atualizar o relatório.')}
+  else{b.disabled=false;b.textContent=old;toast('Erro: '+j.message)}}catch(e){b.disabled=false;b.textContent=old;toast('Erro: '+e)}}));
 document.querySelectorAll('input.filter').forEach(inp=>{const t=inp.nextElementSibling.querySelector('tbody');
 inp.addEventListener('input',()=>{const q=inp.value.toLowerCase();t.querySelectorAll('tr').forEach(r=>{r.hidden=q&&!r.textContent.toLowerCase().includes(q)})})});
 document.querySelectorAll('.chips button').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';
@@ -373,7 +430,7 @@ b.setAttribute('aria-pressed',on);document.querySelectorAll('.finding[data-sev='
 """
 
 
-def render_html(doc: dict[str, Any], actions_html: str = "") -> str:
+def render_html(doc: dict[str, Any], actions_html: str = "", live: bool = False) -> str:
     nav = "".join(f'<li><a href="#{sid}">{_e(title)}</a></li>' for sid, title, _ in doc["sections"])
     body = []
     for n, (sid, title, blocks) in enumerate(doc["sections"], 1):
@@ -389,5 +446,6 @@ def render_html(doc: dict[str, Any], actions_html: str = "") -> str:
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Guardian: documentação do HA</title><style>{CSS}</style><script>{THEME_JS}</script></head>
-<body><div class="layout"><nav><h1>🛡️ Guardian</h1><div class="score">Nota de saúde {doc['score']}/100</div><ol>{nav}</ol></nav>
-<main>{''.join(body)}<p class="muted">Gerado pelo Home Assistant Guardian.</p></main></div><script>{JS}</script></body></html>"""
+<body class="{'live' if live else ''}"><div class="layout"><nav><h1 class="brand">{LOGO_SVG or '🛡️'}<span>Guardian</span></h1><div class="score">Nota de saúde {doc['score']}/100</div>
+<div class="actions"><button onclick="window.print()">Exportar PDF</button></div><ol>{nav}</ol></nav>
+<main>{''.join(body)}<p class="muted">Gerado pelo Home Assistant Guardian.</p></main></div><div id="toast" role="status"></div><script>{JS}</script></body></html>"""

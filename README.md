@@ -1,5 +1,7 @@
 # Home Assistant Guardian
 
+<img src="guardian/logo.png" alt="Guardian" width="250">
+
 Add-on para o Home Assistant que varre toda a instalação e gera uma **documentação completa e profissional**:
 sistema, integrações, áreas, dispositivos, entidades, automações, scripts, cenas, add-ons e arquivos de
 configuração YAML, com **diagnóstico de problemas** e **sugestões de melhoria**.
@@ -29,6 +31,9 @@ guardian/rootfs/app/guardian/
   yaml_config.py  Lê configuration.yaml seguindo !include/!include_dir_*/packages, mascarando segredos
   analyzer.py     Inventário + regras de diagnóstico, nota de saúde
   report.py       Monta o documento e renderiza Markdown e HTML
+  actions.py      Correções oferecidas no painel (com confirmação para as destrutivas)
+  export.py       ZIP com os arquivos de configuração
+  logs.py         Análise dos logs do Core, Supervisor e add-ons
   __main__.py     Agendamento, painel Ingress (porta 8099) e modo --fixture
 ```
 

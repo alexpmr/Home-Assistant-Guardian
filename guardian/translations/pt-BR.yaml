@@ -22,3 +22,9 @@ configuration:
   log_lines:
     name: Linhas de log analisadas
     description: Quantas linhas recentes ler do log do Core, do Supervisor e de cada add-on.
+  zip_include_secrets:
+    name: Incluir secrets.yaml no ZIP
+    description: O ZIP de configuração inclui o secrets.yaml (contém senhas).
+  zip_include_storage:
+    name: Incluir pasta .storage no ZIP
+    description: Inclui registros, painéis e integrações da interface (contém credenciais de integrações; logins nunca são incluídos).

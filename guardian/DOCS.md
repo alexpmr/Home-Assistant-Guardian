@@ -34,6 +34,20 @@ com diagnóstico de problemas e sugestões de melhoria.
 - Espaço em disco, tamanho e fila do banco do recorder
 - YAML: erros de sintaxe, senhas/tokens em texto puro, `!secret` sem valor e segredos não usados
 
+## Correções pelo painel
+
+No painel do Guardian, cada problema que tem correção automática mostra botões (🔧 ação simples, 🗑️ ação que
+apaga algo e pede confirmação). Depois de corrigir, clique em **Varrer agora** para atualizar o relatório.
+Os botões só executam ações geradas pela última varredura. Em "Como corrigir à mão" aparece o equivalente na
+interface, na linha de comando (`ha ...`) ou em YAML.
+
+## Exportar
+
+- **PDF**: botão "Exportar PDF" no painel e escolha "Salvar como PDF" na janela de impressão.
+- **ZIP da configuração**: botão "Baixar ZIP da configuração". Inclui YAML, packages, blueprints, temas e o relatório.
+  Não inclui banco de dados, logs, mídia, backups, custom_components nem credenciais de login. `secrets.yaml` e
+  `.storage` só entram se você ativar `zip_include_secrets` / `zip_include_storage`.
+
 ## Privacidade
 
 - Tudo roda localmente; nada sai da sua rede.
@@ -62,8 +76,11 @@ com diagnóstico de problemas e sugestões de melhoria.
 | `backup_max_age_days` | `7` | Idade máxima aceitável do último backup |
 | `include_entity_list` | `true` | Inclui a lista completa de entidades |
 | `include_automation_details` | `true` | Inclui gatilhos/condições/ações de cada automação |
+| `log_lines` | `2000` | Linhas recentes lidas de cada log |
+| `zip_include_secrets` | `false` | Inclui `secrets.yaml` no ZIP |
+| `zip_include_storage` | `false` | Inclui `.storage` no ZIP (tem credenciais de integrações) |
 
 ## Permissões
 
 O add-on usa `homeassistant_api`, `hassio_api` com papel `manager` (necessário para ler logs, add-ons e backups)
-e monta a pasta de configuração **somente leitura**. Ele não altera nada na sua instalação.
+e monta a pasta de configuração **somente leitura**. Ele só altera algo quando você clica num botão de correção.

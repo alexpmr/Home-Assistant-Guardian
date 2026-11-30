@@ -1,22 +1,24 @@
 # Documentação do Home Assistant — Casa do Alex
 
-_Gerado em 30/11/2026 12:00 · Nota de saúde: **39/100**_
+_Gerado em 30/11/2026 12:00 · Nota de saúde: **38/100**_
 
 ## Sumário
 
 1. [Resumo executivo](#resumo)
 2. [Sistema](#sistema)
 3. [Diagnóstico: problemas e recomendações](#diagnostico)
-4. [Integrações (7)](#integracoes)
+4. [Integrações (8)](#integracoes)
 5. [Áreas (4)](#areas)
 6. [Dispositivos (7)](#dispositivos)
 7. [Entidades (24)](#entidades)
 8. [Automações (4)](#automacoes)
 9. [Scripts (1)](#scripts)
 10. [Cenas (1)](#cenas)
-11. [Add-ons (3)](#addons)
-12. [Análise de logs](#logs)
-13. [Configuração YAML](#yaml)
+11. [Add-ons (4)](#addons)
+12. [Painéis (2)](#paineis)
+13. [HACS (4)](#hacs)
+14. [Análise de logs](#logs)
+15. [Configuração YAML](#yaml)
 
 <a id="resumo"></a>
 
@@ -26,22 +28,22 @@ Documento gerado automaticamente pelo Home Assistant Guardian em 30/11/2026 12:0
 
 | Campo | Valor |
 |---|---|
-| Nota de saúde | 39/100 |
+| Nota de saúde | 38/100 |
 | Crítico | 5 |
 | Alerta | 15 |
-| Sugestão | 8 |
+| Sugestão | 11 |
 | Informação | 4 |
 
 | Item | Quantidade |
 |---|---|
-| Integrações | 7 |
+| Integrações | 8 |
 | Dispositivos | 7 |
 | Entidades | 24 |
 | Áreas | 4 |
 | Automações | 4 |
 | Scripts | 1 |
 | Cenas | 1 |
-| Add-ons | 3 |
+| Add-ons | 4 |
 | Pessoas | 1 |
 
 ### Pontos de atenção prioritários
@@ -112,6 +114,10 @@ Uma automação/script chama uma ação que não existe (integração removida o
 
 > 💡 Verifique credenciais/rede do dispositivo ou recarregue a integração.
 
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Recarregar Tuya [tuya]: `Configurações > Dispositivos e serviços > Tuya [tuya] > ⋮ > Recarregar`
+
 ### Crítico · Integrações: Falha ao iniciar integração tuya (1x no log)
 
 A integração não conseguiu iniciar; as entidades dela ficam indisponíveis.
@@ -131,6 +137,10 @@ Um processo foi encerrado por falta de memória.
 ### Alerta · Backups: Último backup há 12 dias
 
 > 💡 Ative backups automáticos diários.
+
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Criar backup completo agora: `ha backups new --name "Guardian"`
 
 ### Alerta · Backups: Backups apenas no próprio dispositivo
 
@@ -167,6 +177,10 @@ O HA foi desligado sem encerrar o banco (queda de energia, desligamento à forç
 
 > 💡 Remova-as em Configurações > Entidades (status 'Não fornecida').
 
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Remover sensor.antigo_sensor_chuva ⚠️: `Configurações > Entidades > sensor.antigo_sensor_chuva > ⚙ > Excluir`
+
 ### Alerta · Integrações: Chamada bloqueante em meu_inversor (1x no log)
 
 A integração faz operações que travam o loop principal do HA, deixando tudo mais lento.
@@ -194,6 +208,10 @@ A integração não alcança o dispositivo ou serviço na rede/internet.
 integration=mqtt_statestream
 
 > 💡 Mais informações: https://www.home-assistant.io/integrations/mqtt_statestream
+
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Ignorar reparo deprecated_yaml: `Configurações > Reparos > ⋮ > Ignorar`
 
 ### Alerta · Segurança: Tentativas de login inválidas (2x no log)
 
@@ -236,6 +254,10 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 
 > 💡 Leia as notas de versão (breaking changes) e faça backup antes de atualizar.
 
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Atualizar Home Assistant Core: `Ferramentas do desenvolvedor > Ações: · action: update.install · target: {"entity_id": "update.home_assistant_core_update"}`
+
 ### Sugestão · Automações: 1 automação(ões) nunca disparada(s)
 
 - Alerta porta aberta (automation.alerta_porta_aberta)
@@ -265,9 +287,49 @@ O add-on declara opções que o Supervisor marcou como obsoletas; pode parar de 
 
 > 💡 Se não são mais usadas, remova-as para manter a instalação limpa.
 
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Remover Google Cast [cast] ⚠️: `Configurações > Dispositivos e serviços > Google Cast [cast] > ⋮ > Excluir`
+
+### Sugestão · Integrações não usadas: 1 integração(ões) sem nenhuma entidade ou dispositivo
+
+- Shelly antigo [shelly]
+
+> 💡 Provavelmente sobras de testes ou de equipamentos que não existem mais. Remova se não usa.
+
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Remover Shelly antigo [shelly] ⚠️: `Configurações > Dispositivos e serviços > Shelly antigo [shelly] > ⋮ > Excluir`
+
+### Sugestão · Itens sem uso: 1 add-on(s) instalado(s) mas parado(s)
+
+- File editor (core_configurator) — parado, início ?
+
+> 💡 Add-ons parados ocupam espaço e entram nos backups. Desinstale os que não usa.
+
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Desinstalar File editor ⚠️: `ha apps uninstall core_configurator`
+
+### Sugestão · Itens sem uso: 2 item(ns) do HACS instalado(s) sem uso
+
+- mini-graph-card (card do painel) 0.12.1
+- Localtuya (integração) 5.2.1
+
+> 💡 Itens do HACS sem uso deixam o boot mais lento e podem quebrar em atualizações.
+
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Remover mini-graph-card do HACS ⚠️: `HACS > mini-graph-card > ⋮ > Remover`
+- Remover Localtuya do HACS ⚠️: `HACS > Localtuya > ⋮ > Remover`
+
 ### Sugestão · Supervisor: 1 sugestão(ões) do Supervisor
 
 - clear_full_backup (system)
+
+**Como corrigir (pelo painel do Guardian ou à mão):**
+
+- Aplicar clear_full_backup: `ha resolution suggestion apply abc123`
 
 ### Informação · Automações: 1 automação(ões) desligada(s)
 
@@ -297,7 +359,7 @@ Integrações de terceiros não são testadas pelo Home Assistant.
 
 <a id="integracoes"></a>
 
-## 4. Integrações (7)
+## 4. Integrações (8)
 
 | Integração | Instância | Estado | Disp. | Ent. | Comunicação | Custom |
 |---|---|---|---|---|---|---|
@@ -306,6 +368,7 @@ Integrações de terceiros não são testadas pelo Home Assistant.
 | Philips Hue | Hue Bridge | carregada | 3 | 2 | local_push |  |
 | Meteorologisk institutt (Met.no) | Casa | carregada | 1 | 1 | cloud_polling |  |
 | Mobile App | iPhone do Alex | carregada | 1 | 2 | local_push |  |
+| shelly | Shelly antigo | carregada | 0 | 0 | — |  |
 | Tuya | Tuya | tentando novamente | 1 | 2 | cloud_push |  |
 | Zigbee Home Automation | Sonoff Zigbee 3.0 | carregada | 2 | 4 | local_polling |  |
 
@@ -495,17 +558,38 @@ Acende a varanda no pôr do sol
 
 <a id="addons"></a>
 
-## 11. Add-ons (3)
+## 11. Add-ons (4)
 
 | Add-on | Versão | Atualização | Estado | Início automático | Atualização automática |
 |---|---|---|---|---|---|
+| File editor | 5.8.0 | — | stopped | — | Não |
 | Guardian | 0.1.0 | — | started | auto | Não |
 | Mosquitto broker | 6.4.1 | — | started | auto | Sim |
 | Samba share | 12.3.2 | 12.4.0 | started | auto | Não |
 
+<a id="paineis"></a>
+
+## 12. Painéis (2)
+
+| Painel | Caminho | Modo | Abas | Cards |
+|---|---|---|---|---|
+| Visão geral (padrão) | lovelace | storage | 1 | 2 |
+| Energia | dashboard-energia | storage | 1 | 1 |
+
+<a id="hacs"></a>
+
+## 13. HACS (4)
+
+| Item | Tipo | Versão |
+|---|---|---|
+| HACS | Integração | 2.0.1 |
+| button-card | Card do painel | 4.1.2 |
+| mini-graph-card | Card do painel | 0.12.1 |
+| Localtuya | Integração | 5.2.1 |
+
 <a id="logs"></a>
 
-## 12. Análise de logs
+## 14. Análise de logs
 
 Linhas recentes dos logs do Core, do Supervisor e dos add-ons. Mensagens iguais (que só mudam números, IPs ou ids) são agrupadas. Os problemas reconhecidos trazem a causa provável e a correção.
 
@@ -729,7 +813,7 @@ We found a custom integration hacs which has not been tested by Home Assistant. 
 
 <a id="yaml"></a>
 
-## 13. Configuração YAML
+## 15. Configuração YAML
 
 Configuração declarada em arquivos YAML, a partir do configuration.yaml e de todos os arquivos incluídos (!include, !include_dir_*, packages). Senhas e tokens em texto puro aparecem como «oculto pelo Guardian»; o conteúdo de secrets.yaml nunca é lido, apenas o nome das chaves.
 

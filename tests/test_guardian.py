@@ -158,3 +158,86 @@ def test_theme_follows_ha(snapshot, tmp_path):
     html = (tmp_path / "guardian-report.html").read_text(encoding="utf-8")
     assert "hass.themes" in html and ":root[data-theme=dark]" in html
     assert "Análise de logs" in html
+
+
+def _finding(result, text):
+    return next(f for f in result["findings"] if text in f["title"])
+
+
+def test_unused_items(result):
+    f = _finding(result, "sem nenhuma entidade ou dispositivo")
+    assert any("Shelly antigo" in i for i in f["items"])
+    assert f["actions"][0]["destructive"] and "config_entries/entry/e_shelly" in f["actions"][0]["payload"]["path"]
+    addons = _finding(result, "add-on(s) instalado(s) mas parado(s)")
+    assert any("core_configurator" in i for i in addons["items"]) and not any("guardian" in i for i in addons["items"])
+    hacs = _finding(result, "item(ns) do HACS instalado(s) sem uso")
+    names = " ".join(hacs["items"])
+    assert "mini-graph-card" in names and "Localtuya" in names
+    assert "button-card" not in names and "HACS (" not in names
+    assert {a["payload"]["repository"] for a in hacs["actions"]} == {"190927524", "203450950"}
+
+
+def test_actions_attached(result):
+    acts = {a["label"]: a for f in result["findings"] for a in f.get("actions") or []}
+    assert any(l.startswith("Recarregar Tuya") for l in acts)
+    assert any(l.startswith("Remover sensor.antigo_sensor_chuva") for l in acts)
+    assert "Criar backup completo agora" in acts
+    assert any(l.startswith("Atualizar Home Assistant Core") for l in acts)
+    assert any(l.startswith("Aplicar clear_full_backup") for l in acts)
+    for a in acts.values():
+        assert a["command"] and a["id"]
+        if a["destructive"]:
+            assert a["confirm"]
+
+
+def test_panel_runs_actions_and_exports(snapshot, tmp_path, monkeypatch):
+    import io
+    import zipfile
+    from aiohttp import web
+    from aiohttp.test_utils import TestClient
+    from guardian import __main__ as m
+
+    async def run():
+        ha = TestServer(mock_ha.make_app())
+        await ha.start_server()
+        monkeypatch.setenv("SUPERVISOR_TOKEN", mock_ha.TOKEN)
+        monkeypatch.setenv("GUARDIAN_SUPERVISOR_URL", str(ha.make_url("")).rstrip("/"))
+        monkeypatch.setenv("GUARDIAN_CONFIG_DIR", str(CONFIG_DIR))
+        opts = dict(m.DEFAULTS, output_dir=str(tmp_path), scan_on_start=False)
+        state = m.GuardianApp(opts)
+        await state.scan()
+        app = web.Application()
+        app.add_routes([web.get("/", state.index), web.post("/action/{id}", state.run_action),
+                        web.get("/download/zip", state.download_zip)])
+        client = TestClient(TestServer(app))
+        await client.start_server()
+        try:
+            page = await (await client.get("/")).text()
+            assert 'class="live"' in page and 'data-action="' in page and "Exportar PDF" in page
+            mock_ha.CALLS.clear()
+            by_label = {a["label"]: a for a in state.actions.values()}
+            reload_id = next(a["id"] for l, a in by_label.items() if l.startswith("Recarregar Tuya"))
+            r = await client.post(f"/action/{reload_id}", json={})
+            assert (await r.json())["ok"], await r.text()
+            assert ("POST", "/core/api/config/config_entries/entry/e_tuya/reload") in mock_ha.CALLS
+            delete = next(a for l, a in by_label.items() if l.startswith("Remover Shelly"))
+            r = await client.post(f"/action/{delete['id']}", json={})
+            assert r.status == 400                       # destrutiva sem confirmação
+            r = await client.post(f"/action/{delete['id']}", json={"confirm": True})
+            assert (await r.json())["ok"]
+            assert ("DELETE", "/core/api/config/config_entries/entry/e_shelly") in mock_ha.CALLS
+            orphan = next(a for l, a in by_label.items() if l.startswith("Remover sensor.antigo"))
+            r = await client.post(f"/action/{orphan['id']}", json={"confirm": True})
+            assert (await r.json())["ok"]
+            assert any(c[0] == "ws" and c[1].get("entity_id") == "sensor.antigo_sensor_chuva" for c in mock_ha.CALLS)
+            r = await client.post("/action/naoexiste", json={"confirm": True})
+            assert r.status == 404
+            z = await (await client.get("/download/zip")).read()
+            names = zipfile.ZipFile(io.BytesIO(z)).namelist()
+            assert "config/configuration.yaml" in names and "config/packages/piscina.yaml" in names
+            assert "config/secrets.yaml" not in names and "LEIA-ME.txt" in names
+            assert "guardian/guardian-report.md" in names
+        finally:
+            await client.close()
+            await ha.close()
+    asyncio.run(run())

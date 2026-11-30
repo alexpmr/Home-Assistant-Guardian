@@ -212,11 +212,33 @@ class Collector:
             if isinstance(snap.get("repairs"), dict):
                 snap["repairs"] = snap["repairs"].get("issues", [])
 
+            await self._collect_dashboards(ws, snap)
+            try:
+                snap["hacs"] = await ws.call("hacs/repositories/list")
+            except Exception as err:  # noqa: BLE001 - HACS pode não estar instalado
+                snap["errors"]["opcional:hacs"] = str(err)
+
             states = snap.get("states") or []
             snap["automation_configs"] = await self._fetch_configs(ws, states, "automation", snap)
             snap["script_configs"] = await self._fetch_configs(ws, states, "script", snap)
         finally:
             await ws.close()
+
+    @staticmethod
+    async def _collect_dashboards(ws: HAWebSocket, snap: dict) -> None:
+        dashboards = [{"url_path": None, "title": "Visão geral (padrão)", "mode": "storage"}]
+        try:
+            dashboards += [{"url_path": d.get("url_path"), "title": d.get("title"), "mode": d.get("mode")}
+                           for d in await ws.call("lovelace/dashboards/list")]
+        except Exception as err:  # noqa: BLE001
+            snap["errors"]["opcional:dashboards"] = str(err)
+        for d in dashboards:
+            try:
+                d["config"] = await ws.call("lovelace/config", url_path=d["url_path"], force=False)
+            except Exception as err:  # noqa: BLE001 - painel automático não tem config salva
+                d["config"] = None
+                d["error"] = str(err)
+        snap["dashboards"] = dashboards
 
     @staticmethod
     async def _fetch_configs(ws: HAWebSocket, states: list, domain: str, snap: dict) -> dict:

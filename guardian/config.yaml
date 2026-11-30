@@ -1,5 +1,5 @@
 name: Guardian
-version: "0.2.0"
+version: "0.3.0"
 slug: guardian
 description: Varre todo o Home Assistant e gera documentação completa, problemas e sugestões de melhoria.
 url: https://github.com/alexpmr/Home-Assistant-Guardian
@@ -12,7 +12,7 @@ boot: auto
 # Acesso às APIs do Home Assistant e do Supervisor
 homeassistant_api: true
 hassio_api: true
-hassio_role: manager   # necessário para ler logs, add-ons e backups
+hassio_role: manager   # ler logs/backups e executar correções (desinstalar add-on, criar backup)
 # Painel na barra lateral com o relatório
 ingress: true
 ingress_port: 8099
@@ -32,6 +32,8 @@ options:
   include_entity_list: true
   include_automation_details: true
   log_lines: 2000
+  zip_include_secrets: false
+  zip_include_storage: false
 schema:
   scan_on_start: bool
   scan_interval_hours: int(0,168)
@@ -42,3 +44,5 @@ schema:
   include_entity_list: bool
   include_automation_details: bool
   log_lines: int(100,20000)
+  zip_include_secrets: bool
+  zip_include_storage: bool

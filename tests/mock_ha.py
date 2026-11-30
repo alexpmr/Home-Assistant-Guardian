@@ -40,6 +40,7 @@ CONFIG_ENTRIES = [
     {"entry_id": "e_met", "domain": "met", "title": "Casa", "state": "loaded", "source": "onboarding", "disabled_by": None},
     {"entry_id": "e_cast", "domain": "cast", "title": "Google Cast", "state": "not_loaded", "source": "zeroconf", "disabled_by": "user"},
     {"entry_id": "e_hacs", "domain": "hacs", "title": "HACS", "state": "loaded", "source": "user", "disabled_by": None},
+    {"entry_id": "e_shelly", "domain": "shelly", "title": "Shelly antigo", "state": "loaded", "source": "zeroconf", "disabled_by": None},
     {"entry_id": "e_mobile", "domain": "mobile_app", "title": "iPhone do Alex", "state": "loaded", "source": "registration", "disabled_by": None},
 ]
 
@@ -174,7 +175,30 @@ WS_RESULTS = {
         {"domain": "mobile_app", "name": "Mobile App", "iot_class": "local_push", "is_built_in": True},
     ],
     "recorder/info": {"backlog": 0, "recording": True, "migration_in_progress": False},
+    "lovelace/dashboards/list": [{"id": "energia", "url_path": "dashboard-energia", "title": "Energia", "mode": "storage"}],
+    "hacs/repositories/list": [
+        {"id": "172733314", "name": "HACS", "full_name": "hacs/integration", "category": "integration", "domain": "hacs",
+         "installed": True, "installed_version": "2.0.1"},
+        {"id": "146194325", "name": "button-card", "full_name": "custom-cards/button-card", "category": "plugin",
+         "installed": True, "installed_version": "4.1.2"},
+        {"id": "190927524", "name": "mini-graph-card", "full_name": "kalkih/mini-graph-card", "category": "plugin",
+         "installed": True, "installed_version": "0.12.1"},
+        {"id": "203450950", "name": "Localtuya", "full_name": "rospogrigio/localtuya", "category": "integration",
+         "domain": "localtuya", "installed": True, "installed_version": "5.2.1"},
+        {"id": "999", "name": "Não instalado", "full_name": "x/y", "category": "plugin", "installed": False},
+    ],
+    "repairs/ignore_issue": None,
+    "config/entity_registry/remove": None,
+    "call_service": {"context": {}},
+    "hacs/repository/remove": None,
 }
+LOVELACE = {
+    None: {"views": [{"title": "Casa", "cards": [
+        {"type": "entities", "entities": ["light.luz_da_sala", "sensor.quarto_temperatura"]},
+        {"type": "custom:button-card", "entity": "switch.tomada_cafeteira"}]}]},
+    "dashboard-energia": {"views": [{"title": "Energia", "cards": [{"type": "energy-usage-graph"}]}]},
+}
+CALLS: list = []
 
 SUPERVISOR = {
     "/core/info": {"version": "2026.11.1", "version_latest": "2026.11.3", "update_available": True, "machine": "green"},
@@ -188,12 +212,14 @@ SUPERVISOR = {
          "update_available": False, "state": "started"},
         {"name": "Samba share", "slug": "core_samba", "version": "12.3.2", "version_latest": "12.4.0",
          "update_available": True, "state": "started"},
+        {"name": "File editor", "slug": "core_configurator", "version": "5.8.0", "version_latest": "5.8.0",
+         "update_available": False, "state": "stopped"},
         {"name": "Guardian", "slug": "local_guardian", "version": "0.1.0", "version_latest": "0.1.0",
          "update_available": False, "state": "started"}]},
     "/backups": {"backups": [
         {"slug": "a1", "name": "Automático", "date": iso(12), "type": "full", "location": None, "locations": [None]}]},
     "/resolution/info": {"unsupported": [], "unhealthy": [], "issues": [], "suggestions": [
-        {"type": "clear_full_backup", "context": "system", "reference": None}]},
+        {"uuid": "abc123", "type": "clear_full_backup", "context": "system", "reference": None}]},
     "/network/info": {"interfaces": []},
 }
 ADDON_INFO = {
@@ -236,6 +262,9 @@ async def supervisor_handler(request: web.Request) -> web.Response:
     if not _authorized(request):
         return web.json_response({"result": "error", "message": "Unauthorized"}, status=401)
     path = request.path
+    if request.method in ("POST", "DELETE"):
+        CALLS.append((request.method, path))
+        return web.json_response({"result": "ok", "data": {}})
     if path in LOGS:
         return web.Response(text=LOGS[path])
     if path.startswith("/addons/") and path.endswith("/info"):
@@ -263,8 +292,13 @@ async def websocket_handler(request: web.Request) -> web.WebSocketResponse:
         mtype, mid = data.get("type"), data.get("id")
         # um evento intercalado, como o HA real pode mandar
         await ws.send_json({"id": 999, "type": "event", "event": {}})
+        if mtype in ("call_service", "config/entity_registry/remove", "hacs/repository/remove", "repairs/ignore_issue"):
+            CALLS.append(("ws", data))
         if mtype in WS_RESULTS:
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": WS_RESULTS[mtype]})
+        elif mtype == "lovelace/config":
+            await ws.send_json({"id": mid, "type": "result", "success": True, "result": LOVELACE.get(data.get("url_path"))})
+            continue
         elif mtype in ("automation/config", "script/config"):
             source = AUTOMATION_CONFIGS if mtype.startswith("automation") else SCRIPT_CONFIGS
             cfg = source.get(data.get("entity_id"))
@@ -282,7 +316,7 @@ async def websocket_handler(request: web.Request) -> web.WebSocketResponse:
 def make_app() -> web.Application:
     app = web.Application()
     app.router.add_get("/core/websocket", websocket_handler)
-    app.router.add_route("GET", "/{tail:.*}", supervisor_handler)
+    app.router.add_route("*", "/{tail:.*}", supervisor_handler)
     return app
 
 

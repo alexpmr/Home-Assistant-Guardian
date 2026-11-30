@@ -23,6 +23,7 @@ DEFAULTS: dict[str, Any] = {
     "scan_on_start": True, "scan_interval_hours": 24, "output_dir": "/share/guardian",
     "unused_automation_days": 90, "battery_threshold": 20, "backup_max_age_days": 7,
     "include_entity_list": True, "include_automation_details": True, "log_lines": 2000,
+    "zip_include_secrets": False, "zip_include_storage": False,
 }
 
 
@@ -58,6 +59,7 @@ class GuardianApp:
     def __init__(self, opts: dict[str, Any]) -> None:
         self.opts = opts
         self.doc: dict[str, Any] | None = None
+        self.actions: dict[str, dict[str, Any]] = {}
         self.last_error: str | None = None
         self.scanning = False
         self._lock = asyncio.Lock()
@@ -71,7 +73,9 @@ class GuardianApp:
                 _LOGGER.info("Iniciando varredura…")
                 snapshot = await Collector(config_dir=os.environ.get("GUARDIAN_CONFIG_DIR", "/homeassistant"),
                                      log_lines=self.opts["log_lines"]).collect()
-                self.doc = (await asyncio.to_thread(write_reports, snapshot, self.opts))["doc"]
+                out = await asyncio.to_thread(write_reports, snapshot, self.opts)
+                self.doc = out["doc"]
+                self.actions = {a["id"]: a for f in out["result"]["findings"] for a in f.get("actions") or []}
                 self.last_error = None
             except Exception as err:  # noqa: BLE001
                 self.last_error = str(err)
@@ -98,14 +102,15 @@ class GuardianApp:
         actions = ('<div class="actions"><form method="post" action="scan" style="display:inline">'
                    '<button type="submit">Varrer agora</button></form>'
                    '<a href="download/md">Baixar Markdown</a><a href="download/html">Baixar HTML</a>'
-                   '<a href="download/json">Baixar dados (JSON)</a></div>')
+                   '<a href="download/json">Baixar dados (JSON)</a>'
+                   '<a href="download/zip">Baixar ZIP da configuração</a></div>')
         if self.scanning and self.doc is None:
             return web.Response(content_type="text/html", text=_simple_page(
                 "Varredura em andamento… esta página atualiza sozinha.", refresh=True))
         if self.doc is None:
             msg = f"Nenhum relatório ainda. {('Erro: ' + self.last_error) if self.last_error else ''}"
             return web.Response(content_type="text/html", text=_simple_page(msg, button=True))
-        return web.Response(content_type="text/html", text=render_html(self.doc, actions))
+        return web.Response(content_type="text/html", text=render_html(self.doc, actions, live=True))
 
     async def trigger_scan(self, request: web.Request) -> web.Response:
         if not self.scanning:
@@ -120,6 +125,38 @@ class GuardianApp:
         if not name or not path.is_file():
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    async def run_action(self, request: web.Request) -> web.Response:
+        from .actions import execute
+        from .collector import DEFAULT_SUPERVISOR_URL, find_token
+
+        action = self.actions.get(request.match_info["id"])
+        if action is None:
+            return web.json_response({"ok": False, "message": "Ação desconhecida ou desatualizada. Varra de novo."}, status=404)
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        if action["destructive"] and body.get("confirm") is not True:
+            return web.json_response({"ok": False, "message": "Ação destrutiva exige confirmação."}, status=400)
+        _LOGGER.info("Executando ação: %s", action["label"])
+        try:
+            res = await execute(action, find_token(), os.environ.get("GUARDIAN_SUPERVISOR_URL", DEFAULT_SUPERVISOR_URL))
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.exception("Ação falhou: %s", action["label"])
+            return web.json_response({"ok": False, "message": str(err)}, status=500)
+        _LOGGER.info("Ação %s: %s", action["label"], res["message"])
+        return web.json_response({"ok": res["ok"], "message": f"{action['label']}: {res['message']}"},
+                                 status=200 if res["ok"] else 502)
+
+    async def download_zip(self, request: web.Request) -> web.Response:
+        from .export import build_config_zip
+        data, _ = await asyncio.to_thread(
+            build_config_zip, os.environ.get("GUARDIAN_CONFIG_DIR", "/homeassistant"), self.opts["output_dir"],
+            self.opts["zip_include_secrets"], self.opts["zip_include_storage"])
+        name = f"guardian-config-{datetime.now():%Y%m%d-%H%M}.zip"
+        return web.Response(body=data, content_type="application/zip",
+                            headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
     async def status(self, request: web.Request) -> web.Response:
         return web.json_response({"scanning": self.scanning, "has_report": self.doc is not None,
@@ -141,7 +178,8 @@ async def serve(opts: dict[str, Any], port: int) -> None:
     app_state = GuardianApp(opts)
     app = web.Application(middlewares=[app_state.only_ingress])
     app.add_routes([web.get("/", app_state.index), web.post("/scan", app_state.trigger_scan),
-                    web.get("/status", app_state.status), web.get("/download/{fmt}", app_state.download)])
+                    web.get("/status", app_state.status), web.get("/download/zip", app_state.download_zip),
+                    web.get("/download/{fmt}", app_state.download), web.post("/action/{id}", app_state.run_action)])
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", port).start()

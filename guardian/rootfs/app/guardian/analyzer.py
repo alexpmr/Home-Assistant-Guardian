@@ -1,12 +1,14 @@
 """Análise do snapshot: inventário, problemas e sugestões de melhoria."""
 from __future__ import annotations
 
+import json
 import math
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
+from . import actions as A
 from .logs import analyze_logs, from_system_log, parse_log_lines, signature
 
 SEVERITIES = ("critical", "warning", "suggestion", "info")
@@ -41,6 +43,7 @@ class Finding:
     detail: str = ""
     suggestion: str = ""
     items: list[str] = field(default_factory=list)
+    actions: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -149,8 +152,10 @@ class Analyzer:
 
     # ------------------------------------------------------------------
     def add(self, severity: str, category: str, title: str, detail: str = "",
-            suggestion: str = "", items: Iterable[str] | None = None) -> None:
-        self.findings.append(Finding(severity, category, title, detail, suggestion, list(items or [])))
+            suggestion: str = "", items: Iterable[str] | None = None,
+            actions: Iterable[A.Action] | None = None) -> None:
+        self.findings.append(Finding(severity, category, title, detail, suggestion, list(items or []),
+                                     [a.to_dict() for a in actions or []]))
 
     def name_of(self, entity_id: str) -> str:
         st = self.states.get(entity_id)
@@ -175,7 +180,8 @@ class Analyzer:
                       self.check_entities, self.check_batteries, self.check_automations,
                       self.check_scripts, self.check_updates, self.check_backups,
                       self.check_logs, self.check_database, self.check_custom_components,
-                      self.check_yaml_config):
+                      self.check_yaml_config, self.check_unused_integrations,
+                      self.check_unused_addons, self.check_hacs):
             try:
                 check()
             except Exception as err:  # noqa: BLE001 - uma checagem não derruba o relatório
@@ -227,6 +233,9 @@ class Analyzer:
         sugg = res.get("suggestions") or []
         if sugg:
             self.add("suggestion", "Supervisor", f"{len(sugg)} sugestão(ões) do Supervisor",
+                     actions=[A.supervisor(f"Aplicar {s.get('type')}", "POST", f"/resolution/suggestion/{s['uuid']}",
+                                           f"ha resolution suggestion apply {s['uuid']}")
+                              for s in sugg if s.get("uuid")],
                      items=[f"{s.get('type')} ({s.get('context')}{': ' + s['reference'] if s.get('reference') else ''})" for s in sugg])
 
     def check_repairs(self) -> None:
@@ -235,24 +244,30 @@ class Analyzer:
             sev = {"critical": "critical", "error": "critical", "warning": "warning"}.get(issue.get("severity"), "warning")
             title = issue.get("translation_key") or issue.get("issue_id")
             self.add(sev, "Reparos", f"[{issue.get('domain')}] {title}",
+                     actions=[A.ignore_repair(issue.get("domain"), issue.get("issue_id"), str(title))]
+                     if issue.get("issue_id") else None,
                      detail=", ".join(f"{k}={v}" for k, v in (issue.get("translation_placeholders") or {}).items()),
                      suggestion=("Mais informações: " + issue["learn_more_url"]) if issue.get("learn_more_url")
                      else "Abra Configurações > Reparos para resolver.")
 
     def check_integrations(self) -> None:
         bad, disabled = [], []
+        bad_actions, disabled_actions = [], []
         for e in self.entries.values():
             label = f"{e.get('title')} [{e.get('domain')}]"
             if e.get("disabled_by"):
                 disabled.append(label)
+                disabled_actions.append(A.delete_entry(e["entry_id"], label))
             elif e.get("state") in BAD_ENTRY_STATES:
+                bad_actions.append(A.reload_entry(e["entry_id"], label))
                 reason = e.get("reason") or ""
                 bad.append(f"{label}: {ENTRY_STATE_LABEL.get(e['state'], e['state'])}{' — ' + reason if reason else ''}")
         if bad:
-            self.add("critical", "Integrações", f"{len(bad)} integração(ões) com falha", items=bad,
+            self.add("critical", "Integrações", f"{len(bad)} integração(ões) com falha", items=bad, actions=bad_actions,
                      suggestion="Verifique credenciais/rede do dispositivo ou recarregue a integração.")
         if disabled:
             self.add("suggestion", "Integrações", f"{len(disabled)} integração(ões) desativada(s)", items=disabled,
+                     actions=disabled_actions,
                      suggestion="Se não são mais usadas, remova-as para manter a instalação limpa.")
         ignored = [e for e in self.entries.values() if e.get("source") == "ignore"]
         if ignored:
@@ -287,13 +302,15 @@ class Analyzer:
                      suggestion="Andares permitem comandos como 'desligue as luzes do térreo'.")
 
     def check_entities(self) -> None:
-        unavailable, orphaned = [], []
+        unavailable, orphaned, orphan_actions = [], [], []
         for eid, st in self.states.items():
             reg = self.entity_reg.get(eid) or {}
             if eid.split(".")[0] in NOISY_DOMAINS:
                 continue
             if st.get("attributes", {}).get("restored"):
                 orphaned.append(self.name_of(eid))
+                if eid in self.entity_reg:
+                    orphan_actions.append(A.remove_entity(eid))
             elif st.get("state") == "unavailable" and not reg.get("disabled_by"):
                 unavailable.append(self.name_of(eid))
         if unavailable:
@@ -301,7 +318,7 @@ class Analyzer:
                      items=sorted(unavailable))
         if orphaned:
             self.add("warning", "Entidades", f"{len(orphaned)} entidade(s) órfã(s) (integração não fornece mais)",
-                     items=sorted(orphaned),
+                     items=sorted(orphaned), actions=orphan_actions,
                      suggestion="Remova-as em Configurações > Entidades (status 'Não fornecida').")
 
         # Nomes duplicados confundem o Assist e os painéis
@@ -408,13 +425,16 @@ class Analyzer:
             self.add("critical", "Scripts", f"{len(bad)} script(s) com erro", items=bad)
 
     def check_updates(self) -> None:
-        pending = []
+        pending, upd_actions = [], []
         for eid, st in self.states.items():
             if eid.startswith("update.") and st.get("state") == "on":
                 a = st.get("attributes", {})
+                upd_actions.append(A.call_service(f"Atualizar {a.get('title') or eid}", "update", "install",
+                                                  target={"entity_id": eid}))
                 pending.append(f"{a.get('title') or self.name_of(eid)}: {a.get('installed_version')} → {a.get('latest_version')}")
         if pending:
             self.add("suggestion", "Atualizações", f"{len(pending)} atualização(ões) disponível(is)", items=sorted(pending),
+                     actions=upd_actions,
                      suggestion="Leia as notas de versão (breaking changes) e faça backup antes de atualizar.")
         core = self.s.get("core_info") or {}
         if core.get("update_available") and not pending:
@@ -423,14 +443,16 @@ class Analyzer:
     def check_backups(self) -> None:
         if "backups" not in self.s:
             return
+        backup_now = A.supervisor("Criar backup completo agora", "POST", "/backups/new/full",
+                                  "ha backups new --name \"Guardian\"", body={"name": f"Guardian {self.now:%Y-%m-%d}"})
         backups = (self.s.get("backups") or {}).get("backups", [])
         if not backups:
-            self.add("critical", "Backups", "Nenhum backup encontrado",
+            self.add("critical", "Backups", "Nenhum backup encontrado", actions=[backup_now],
                      suggestion="Configure backups automáticos em Configurações > Sistema > Backups, com cópia externa.")
             return
         latest = max((_parse_dt(b.get("date")) for b in backups), default=None, key=lambda d: d or datetime.min.replace(tzinfo=timezone.utc))
         if latest and (self.now - latest).days > self.o.backup_max_age_days:
-            self.add("warning", "Backups", f"Último backup há {(self.now - latest).days} dias",
+            self.add("warning", "Backups", f"Último backup há {(self.now - latest).days} dias", actions=[backup_now],
                      suggestion="Ative backups automáticos diários.")
         locations = {loc for b in backups for loc in (b.get("locations") or [b.get("location")])}
         if locations <= {None, ".local"}:
@@ -477,6 +499,9 @@ class Analyzer:
         size = ((self.s.get("files") or {}).get("sizes") or {}).get("home-assistant_v2.db")
         if size and size > self.o.db_size_warn_mb * 1024 * 1024:
             self.add("suggestion", "Banco de dados", f"Banco do recorder com {size / 1024 / 1024:.0f} MB",
+                     actions=[A.call_service("Limpar histórico com mais de 10 dias e compactar", "recorder", "purge",
+                                             data={"keep_days": 10, "repack": True}, destructive=True,
+                                             confirm="Apagar o histórico com mais de 10 dias e compactar o banco? Pode levar alguns minutos.")],
                      suggestion="Exclua entidades ruidosas do recorder (exclude) e/ou reduza purge_keep_days.")
         rec = self.s.get("recorder") or {}
         if rec and rec.get("backlog", 0) > 1000:
@@ -515,6 +540,113 @@ class Analyzer:
         if y.get("recorder") is None and size > 500 * 1024 * 1024:
             self.add("suggestion", "Configuração YAML", "Recorder sem configuração personalizada",
                      suggestion="Configure recorder: com purge_keep_days e exclude para entidades que mudam muito.")
+
+    # --- Itens sem uso ------------------------------------------------
+    ALWAYS_USED_DOMAINS = {"hacs", "cloud", "backup", "mobile_app", "go2rtc", "sun", "radio_browser",
+                           "google_translate", "shopping_list", "hassio", "homeassistant_alerts", "analytics",
+                           "met", "thread", "otbr", "matter", "zha", "mqtt", "zwave_js", "esphome", "tasmota",
+                           "bluetooth", "dhcp", "usb", "ssdp", "zeroconf", "upnp", "dlna_dmr", "ipp", "local_calendar",
+                           "local_todo", "workday", "season", "moon", "jewish_calendar", "uptime", "systemmonitor"}
+
+    def usage_text(self) -> str:
+        """Tudo que pode 'usar' uma entidade: automações, scripts, cenas, grupos, painéis e arquivos YAML."""
+        if getattr(self, "_usage", None) is None:
+            parts = [json.dumps(self.s.get("automation_configs") or {}, default=str),
+                     json.dumps(self.s.get("script_configs") or {}, default=str),
+                     json.dumps([d.get("config") for d in self.s.get("dashboards") or []], default=str)]
+            for eid, st in self.states.items():
+                if eid.split(".")[0] in ("scene", "group", "light", "switch", "media_player", "cover") \
+                        and isinstance(st.get("attributes", {}).get("entity_id"), list):
+                    parts.append(" ".join(st["attributes"]["entity_id"]))
+            y = (self.s.get("files") or {}).get("yaml") or {}
+            parts += [f.get("content", "") for f in y.get("files") or []]
+            self._usage = "\n".join(parts).lower()
+        return self._usage
+
+    def entity_used(self, entity_id: str, device_id: str | None = None) -> bool:
+        text = self.usage_text()
+        return entity_id.lower() in text or bool(device_id and device_id.lower() in text)
+
+    def check_unused_integrations(self) -> None:
+        ents_by_entry: dict[str, list[dict]] = defaultdict(list)
+        for e in self.entities:
+            ents_by_entry[e.get("config_entry_id")].append(e)
+        devs_by_entry: dict[str, list[str]] = defaultdict(list)
+        for d in self.devices.values():
+            for c in d.get("config_entries") or []:
+                devs_by_entry[c].append(d["id"])
+        text = self.usage_text()
+        empty, unused = [], []
+        empty_actions, unused_actions = [], []
+        for e in self.entries.values():
+            dom = e.get("domain") or ""
+            if e.get("disabled_by") or e.get("source") == "ignore" or dom in self.ALWAYS_USED_DOMAINS:
+                continue
+            if f"{dom}." in text or f"'{dom}'" in text:      # chamado como ação/serviço ou plataforma
+                continue
+            label = f"{e.get('title')} [{dom}]"
+            ents, devs = ents_by_entry.get(e["entry_id"], []), devs_by_entry.get(e["entry_id"], [])
+            if not ents and not devs:
+                empty.append(label)
+                empty_actions.append(A.delete_entry(e["entry_id"], label))
+            elif not any(self.entity_used(x["entity_id"], x.get("device_id")) for x in ents) and \
+                    not any(d.lower() in text for d in devs):
+                unused.append(f"{label}: {len(ents)} entidade(s), nenhuma usada")
+                unused_actions.append(A.delete_entry(e["entry_id"], label))
+        if empty:
+            self.add("suggestion", "Integrações não usadas", f"{len(empty)} integração(ões) sem nenhuma entidade ou dispositivo",
+                     items=empty, actions=empty_actions,
+                     suggestion="Provavelmente sobras de testes ou de equipamentos que não existem mais. Remova se não usa.")
+        dash = self.s.get("dashboards") or []
+        auto_dashboard = bool(dash) and dash[0].get("url_path") is None and dash[0].get("config") is None
+        if unused and not auto_dashboard:
+            self.add("info", "Integrações não usadas",
+                     f"{len(unused)} integração(ões) sem entidades usadas em automações, scripts, cenas ou painéis",
+                     items=unused, actions=unused_actions,
+                     detail="Elas podem ser úteis só para histórico ou para o app; confira antes de remover.")
+
+    def check_unused_addons(self) -> None:
+        details = self.s.get("addon_details") or {}
+        stopped, acts = [], []
+        for a in (self.s.get("addons") or {}).get("addons", []):
+            slug = a.get("slug") or ""
+            if a.get("state") == "started" or slug.endswith("guardian"):
+                continue
+            det = details.get(slug) or {}
+            stopped.append(f"{a.get('name')} ({slug}) — parado, início {det.get('boot') or '?'}")
+            acts.append(A.uninstall_addon(slug, a.get("name") or slug))
+        if stopped:
+            self.add("suggestion", "Itens sem uso", f"{len(stopped)} add-on(s) instalado(s) mas parado(s)",
+                     items=stopped, actions=acts,
+                     suggestion="Add-ons parados ocupam espaço e entram nos backups. Desinstale os que não usa.")
+
+    def check_hacs(self) -> None:
+        repos = [r for r in self.s.get("hacs") or [] if isinstance(r, dict) and r.get("installed")]
+        if not repos:
+            return
+        text = self.usage_text()
+        entry_domains = {e.get("domain") for e in self.entries.values()}
+        yaml_domains = {d["domain"] for d in ((self.s.get("files") or {}).get("yaml") or {}).get("domains", [])}
+        unused, acts = [], []
+        for r in repos:
+            cat, name = r.get("category"), r.get("name") or r.get("full_name")
+            if cat == "integration":
+                dom = r.get("domain") or ""
+                used = dom in entry_domains or dom in yaml_domains or f"platform: {dom}" in text \
+                    or f'"platform": "{dom}"' in text or dom == "hacs"
+            elif cat == "plugin":
+                card = (r.get("full_name") or "").split("/")[-1].lower().removeprefix("lovelace-")
+                card = card.removesuffix("-card") if card.endswith("-card") else card
+                used = bool(card) and card in text
+            else:
+                continue  # temas, templates e scripts python: não dá para saber com segurança
+            if not used:
+                unused.append(f"{name} ({'integração' if cat == 'integration' else 'card do painel'}) {r.get('installed_version') or ''}".strip())
+                acts.append(A.hacs_remove(str(r.get("id")), name))
+        if unused:
+            self.add("suggestion", "Itens sem uso", f"{len(unused)} item(ns) do HACS instalado(s) sem uso",
+                     items=unused, actions=acts,
+                     suggestion="Itens do HACS sem uso deixam o boot mais lento e podem quebrar em atualizações.")
 
     # --- Inventário (documentação) ------------------------------------
     def inventory(self) -> dict[str, Any]:
@@ -633,4 +765,11 @@ class Analyzer:
             "file_sizes": (self.s.get("files") or {}).get("sizes") or {},
             "repairs": [i for i in self.s.get("repairs") or [] if not i.get("ignored")],
             "logs": self.log_analysis(),
+            "dashboards": [{"title": d.get("title"), "url_path": d.get("url_path") or "lovelace", "mode": d.get("mode"),
+                            "views": len((d.get("config") or {}).get("views") or []) if isinstance(d.get("config"), dict) else 0,
+                            "cards": json.dumps(d.get("config") or {}).count('"type"')}
+                           for d in self.s.get("dashboards") or []],
+            "hacs": [{"name": r.get("name") or r.get("full_name"), "category": r.get("category"),
+                      "version": r.get("installed_version")}
+                     for r in self.s.get("hacs") or [] if isinstance(r, dict) and r.get("installed")],
         }

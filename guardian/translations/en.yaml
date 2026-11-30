@@ -22,3 +22,8 @@ configuration:
   log_lines:
     name: Log lines analyzed
     description: How many recent lines to read from the Core, Supervisor and each add-on log.
+  zip_include_secrets:
+    name: Include secrets.yaml in ZIP
+  zip_include_storage:
+    name: Include .storage folder in ZIP
+    description: Registries, dashboards and UI integrations (contains integration credentials; logins are never included).
