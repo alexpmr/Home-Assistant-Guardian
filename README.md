@@ -70,6 +70,19 @@ cd guardian/rootfs/app && SUPERVISOR_TOKEN=test-token \
   python -m guardian --options /dev/null --output /tmp/guardian --port 8099   # painel em http://127.0.0.1:8099
 ```
 
+### Grafo do código (graphify)
+
+O repositório traz um grafo de conhecimento do código em `graphify-out/` (gerado pelo [graphify](https://pypi.org/project/graphifyy/)), usado pelo Claude Code para navegar no projeto. As regras ficam em `CLAUDE.md` e os hooks em `.claude/settings.json` (se o `graphify` não estiver instalado, os hooks não fazem nada).
+
+```bash
+uv tool install graphifyy          # ou: pip install graphifyy
+graphify query "como o relatório é gerado?"
+graphify update .                  # atualiza o grafo depois de mexer no código (só AST, sem custo de API)
+graphify hook install              # opcional: atualiza o grafo a cada commit
+```
+
+Abra `graphify-out/graph.html` no navegador para ver o grafo. Nada disso entra na imagem do add-on.
+
 ---
 
 ## English
