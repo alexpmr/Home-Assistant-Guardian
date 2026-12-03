@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+- Novo: botão **♥ Apoie o projeto** no painel, com contribuição voluntária por Pix, Buy Me a Coffee e GitHub
+  Sponsors (o PT2VHF Support do PT2VHF Mesh Analyzer v0.7.0). O Guardian continua 100% gratuito e igual para todos.
+- Nada é consultado até você abrir a tela. Os meios só aparecem se a configuração baixada de `www.pt2vhf.com`
+  tiver assinatura Ed25519 válida da chave embutida no add-on; em qualquer falha a tela mostra "Contribuições
+  temporariamente indisponíveis" e o resto do Guardian segue normal.
+- QR Code e Pix Copia e Cola gerados no próprio add-on. O valor escolhido não sai do Home Assistant.
+- Dependências novas: `cryptography` (verificação Ed25519) e `segno` (QR Code).
+
 ## 0.6.0
 Falsos alarmes corrigidos:
 - Descobertas ignoradas não contam mais como "integrações com falha" (só aparecem em "descobertas ignoradas").

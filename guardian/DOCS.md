@@ -61,9 +61,26 @@ interface, na linha de comando (`ha ...`) ou em YAML.
   Não inclui banco de dados, logs, mídia, backups, custom_components nem credenciais de login. `secrets.yaml` e
   `.storage` só entram se você ativar `zip_include_secrets` / `zip_include_storage`.
 
+## Apoie o projeto
+
+O Guardian é e continuará gratuito, sem publicidade, sem assinatura e sem funções pagas. Quem quiser pode
+contribuir voluntariamente pelo botão **♥ Apoie o projeto** no painel (Pix, Buy Me a Coffee ou GitHub Sponsors).
+Nada muda para quem contribui ou não contribui.
+
+- Nada é consultado até você abrir essa tela. Ao abrir, o add-on baixa uma configuração assinada de
+  `www.pt2vhf.com` e só mostra os meios de contribuição se a assinatura conferir.
+- O QR Code e o Pix Copia e Cola são gerados no próprio add-on. O valor escolhido não sai do Home Assistant.
+- **Antes de confirmar o Pix, confira o nome e os dados do beneficiário apresentados pelo seu banco.**
+- O Guardian nunca pede senha, token ou dados de cartão, não acompanha pagamentos e nunca diz que um
+  pagamento foi confirmado.
+- Se algo falhar (sem internet, site fora do ar, assinatura inválida), a tela mostra "Contribuições
+  temporariamente indisponíveis" e o resto do Guardian segue normal.
+
 ## Privacidade
 
-- Tudo roda localmente; nada sai da sua rede.
+- A varredura roda localmente; nada da sua instalação sai da sua rede. A única conexão externa do add-on é
+  a da tela **Apoie o projeto**, e só quando você a abre: dois downloads de `www.pt2vhf.com`, sem cookies e
+  sem nenhum dado seu (o site registra o IP e a hora, como qualquer site).
 - O conteúdo de `secrets.yaml` **nunca é lido**, apenas o nome das chaves.
 - Senhas, tokens, chaves de API e a localização da casa escritos em texto puro são substituídos por
   `«oculto pelo Guardian»` no relatório.
@@ -128,8 +145,15 @@ are fixed. After fixing, click **Scan again**.
 **Export:** "Export PDF" (browser print) and "Download configuration ZIP" (YAML, packages, blueprints, themes and the
 report; never the database, logs, media or login credentials).
 
-**Privacy:** everything runs locally. The contents of `secrets.yaml` are never read, and plain-text passwords, tokens
-and the home location are hidden in the report.
+**Support the project:** Guardian is and will remain free, with no ads, subscriptions or paid features. The
+**♥ Support the project** button in the panel offers voluntary contributions (Pix, Buy Me a Coffee, GitHub Sponsors).
+Nothing is fetched until you open it; then the add-on downloads a signed configuration from `www.pt2vhf.com` and only
+shows methods whose Ed25519 signature checks out. The Pix QR code is generated inside the add-on. Before confirming a
+Pix, check the recipient's name and details shown by your bank.
+
+**Privacy:** the scan runs locally. The only external connection is the one made by the **Support the project**
+screen, and only when you open it (two downloads from `www.pt2vhf.com`, no cookies, no data about you). The contents
+of `secrets.yaml` are never read, and plain-text passwords, tokens and the home location are hidden in the report.
 
 **Files:** `/share/guardian/` (`guardian-report.md`, `guardian-report.html`, JSON data and `history/`).
 

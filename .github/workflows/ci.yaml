@@ -13,8 +13,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r guardian/requirements.txt pytest
+      # zxing-cpp e Pillow só nos testes: leem de volta o QR Code do Pix (o add-on não depende deles)
+      - run: pip install -r guardian/requirements.txt pytest zxing-cpp pillow
       - run: python -m pytest tests -v
+
+  ui:
+    # Tela "Apoie o projeto" no Chromium, com o painel real e configuração assinada por chave descartável
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r guardian/requirements.txt zxing-cpp pillow
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tests/ui/test_ui_support.cjs
+        env:
+          PYTHON: python
 
   build:
     runs-on: ubuntu-latest
@@ -29,6 +47,25 @@ jobs:
         run: |
           docker run --rm --entrypoint sh guardian:ci -c \
             "test -x /usr/bin/with-contenv && cd /app && python3 -c 'import guardian.__main__, guardian.collector, guardian.report; print(\"ok\")'"
+      - name: Apoie o projeto com a configuração publicada no site (chave de produção embutida)
+        # Prova de que a chave embutida e a verificação estão certas na imagem montada. Depende do site
+        # www.pt2vhf.com e da validade da configuração publicada (vence em 02/03/2027): não bloqueia o CI.
+        continue-on-error: true
+        run: |
+          docker run --rm --entrypoint python3 guardian:ci -c "
+          from guardian.support import SupportService, client
+          import cryptography, segno
+          print('User-Agent:', client.USER_AGENT, '| cryptography', cryptography.__version__, '| segno', segno.__version__)
+          service = SupportService('/tmp/support', spawn=lambda fn: fn())
+          status = service.status()
+          print('estado:', status['state'], status['reason'])
+          for name, method in status['methods'].items():
+              print(' ', name, {k: v for k, v in method.items() if k in ('enabled', 'url', 'amounts', 'merchant_name', 'merchant_city')})
+          assert status['available'], 'configuracao publicada nao validou'
+          if status['methods']['pix']['enabled']:
+              out = service.pix('10,00')
+              print('  Pix de R\$ 10,00 gerado no add-on:', len(out['payload']), 'caracteres, QR', len(out['qr']), 'x', len(out['qr']))
+          "
       - name: run.sh enxerga o SUPERVISOR_TOKEN pelo s6
         run: |
           docker run --rm -e SUPERVISOR_TOKEN=abc guardian:ci \

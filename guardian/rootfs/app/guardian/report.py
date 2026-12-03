@@ -539,6 +539,12 @@ def _js() -> str:
 
 
 def render_html(doc: dict[str, Any], actions_html: str = "", live: bool = False) -> str:
+    # Apoie o projeto (PT2VHF Support): só no painel ao vivo, nunca nos relatórios gravados em arquivo.
+    support_css = support_button = support_tail = ""
+    if live:
+        from . import support_ui
+        support_css, support_button = support_ui.CSS, support_ui.button_html()
+        support_tail = support_ui.dialog_html() + f"<script>{support_ui.script(doc.get('lang') or 'pt-BR')}</script>"
     nav = "".join(f'<li><a href="#{sid}">{_e(title)}</a></li>' for sid, title, _ in doc["sections"])
     body = []
     for n, (sid, title, blocks) in enumerate(doc["sections"], 1):
@@ -553,7 +559,7 @@ def render_html(doc: dict[str, Any], actions_html: str = "", live: bool = False)
         body.append(f'<section id="{sid}"><h2>{n}. {_e(title)}</h2>{extra}{_html_blocks(blocks)}</section>')
     return f"""<!doctype html>
 <html lang="{doc.get('lang') or 'pt-BR'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{tr('Guardian: documentação do HA')}</title><style>{CSS}</style><script>{THEME_JS}</script></head>
+<title>{tr('Guardian: documentação do HA')}</title><style>{CSS}{support_css}</style><script>{THEME_JS}</script></head>
 <body class="{'live' if live else ''}" data-ha="{_e(doc.get('ha_url') or '')}"><div class="layout"><nav><h1 class="brand">{LOGO_SVG or '🛡️'}<span>Guardian</span></h1><div class="score">{tr('Nota de saúde')} {doc['score']}/100</div>
-<div class="actions">{('<button class="live-only" data-rescan style="display:inline-block">🔄 ' + tr('Processar novamente') + '</button>') if live else ''}<button onclick="window.print()">{tr('Exportar PDF')}</button></div><ol>{nav}</ol></nav>
-<main>{''.join(body)}<p class="muted">{tr('Gerado pelo Home Assistant Guardian.')}</p></main></div><div id="toast" role="status"></div><script>{_js()}</script></body></html>"""
+<div class="actions">{('<button class="live-only" data-rescan style="display:inline-block">🔄 ' + tr('Processar novamente') + '</button>') if live else ''}<button onclick="window.print()">{tr('Exportar PDF')}</button>{support_button}</div><ol>{nav}</ol></nav>
+<main>{''.join(body)}<p class="muted">{tr('Gerado pelo Home Assistant Guardian.')}</p></main></div><div id="toast" role="status"></div><script>{_js()}</script>{support_tail}</body></html>"""
