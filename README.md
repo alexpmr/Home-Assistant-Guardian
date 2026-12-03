@@ -54,15 +54,25 @@ guardian/rootfs/app/guardian/
   export.py       ZIP com os arquivos de configuração
   logs.py         Análise dos logs do Core, Supervisor e add-ons
   __main__.py     Agendamento, painel Ingress (porta 8099) e modo --fixture
+  support/        Apoie o projeto (PT2VHF Support): configuração assinada, Pix e QR Code
+  support_ui.py   Tela "Apoie o projeto" do painel
 ```
+
+### Apoie o projeto
+
+O Guardian é gratuito, sem publicidade e sem funções pagas. O botão **♥ Apoie o projeto** no painel abre a
+contribuição voluntária por Pix, Buy Me a Coffee ou GitHub Sponsors, com configuração assinada (Ed25519) e QR Code
+gerado no add-on. Detalhes e diferenças em relação ao PT2VHF Mesh Analyzer em
+[`docs/support/README.md`](docs/support/README.md).
 
 Detalhes de uso, opções e privacidade em [`guardian/DOCS.md`](guardian/DOCS.md).
 
 ## Desenvolvimento
 
 ```bash
-pip install -r guardian/requirements.txt pytest
-python -m pytest tests -v          # teste ponta a ponta contra um HA simulado
+pip install -r guardian/requirements.txt pytest zxing-cpp pillow
+python -m pytest tests -v          # teste ponta a ponta contra um HA simulado + Apoie o projeto
+PYTHON=python3 node tests/ui/test_ui_support.cjs   # tela Apoie o projeto no Chromium (precisa do playwright)
 python tests/mock_ha.py            # HA falso em http://127.0.0.1:8765
 cd guardian/rootfs/app && SUPERVISOR_TOKEN=test-token \
   GUARDIAN_SUPERVISOR_URL=http://127.0.0.1:8765 \
@@ -97,6 +107,8 @@ New versions show up as regular add-on updates. Reports are stored in `/share/gu
 - Unused integrations, add-ons and HACS items.
 - Export to PDF and a ZIP with your configuration files.
 - Privacy: runs locally, never reads `secrets.yaml` values, hides plain-text passwords and your home location.
+- Free forever. An optional **♥ Support the project** button offers voluntary contributions (Pix, Buy Me a Coffee,
+  GitHub Sponsors); nothing is fetched until you open it.
 
 The install counter comes from [Home Assistant Analytics](https://analytics.home-assistant.io/) and only counts
 installations that share usage data.

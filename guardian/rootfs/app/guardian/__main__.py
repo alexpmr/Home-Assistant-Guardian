@@ -20,6 +20,8 @@ from .report import THEME_JS, build_document, render_html, render_markdown
 _LOGGER = logging.getLogger("guardian")
 INGRESS_PROXY_IP = "172.30.32.2"
 HISTORY_KEEP = 10
+SUPPORT_DIR = Path("/data/support")       # cache e estado do PT2VHF Support (pasta persistente do add-on)
+SUPPORT_HEADER = "X-Guardian-Support"     # exigido nas rotas de apoio: só o script do painel envia
 
 DEFAULTS: dict[str, Any] = {
     "scan_on_start": True, "scan_interval_hours": 24, "output_dir": "/share/guardian",
@@ -68,8 +70,9 @@ def write_reports(snapshot: dict[str, Any], opts: dict[str, Any]) -> dict[str, A
 
 
 class GuardianApp:
-    def __init__(self, opts: dict[str, Any]) -> None:
+    def __init__(self, opts: dict[str, Any], support: Any = None) -> None:
         self.opts = opts
+        self._support = support   # PT2VHF Support: criado só quando alguém abre a tela de apoio
         self.doc: dict[str, Any] | None = None
         self.actions: dict[str, dict[str, Any]] = {}
         self.last_error: str | None = None
@@ -183,6 +186,55 @@ class GuardianApp:
         return web.json_response({"scanning": self.scanning, "has_report": self.doc is not None,
                                   "score": self.doc and self.doc["score"], "error": self.last_error})
 
+    # --- Apoie o projeto (PT2VHF Support) --------------------------------
+    # Nenhuma função do Guardian consulta estas rotas; uma falha aqui nunca afeta a varredura nem o painel.
+    def support_api(self):
+        if self._support is None:
+            from .support import SupportService  # import tardio: nada é carregado antes de abrir a tela
+            self._support = SupportService(SUPPORT_DIR)
+        return self._support
+
+    @staticmethod
+    def _support_request_ok(request: web.Request) -> bool:
+        # Cabeçalho próprio: um site de terceiros não consegue enviá-lo sem pré-verificação CORS.
+        return request.headers.get(SUPPORT_HEADER) == "1"
+
+    async def support_status(self, request: web.Request) -> web.Response:
+        if not self._support_request_ok(request):
+            raise web.HTTPForbidden()
+        try:
+            return web.json_response(await asyncio.to_thread(lambda: self.support_api().status()))
+        except Exception as err:  # noqa: BLE001  falha segura: o painel segue normal
+            _LOGGER.warning("PT2VHF Support indisponível (%s)", type(err).__name__)
+            from .support_ui import MESSAGE_UNAVAILABLE
+            return web.json_response({
+                "success": True, "available": False, "state": "unavailable", "reason": "internal",
+                "methods": {name: {"enabled": False} for name in ("pix", "buy_me_a_coffee", "github_sponsors")},
+                "site": "https://www.pt2vhf.com", "message": MESSAGE_UNAVAILABLE})
+
+    async def support_pix(self, request: web.Request) -> web.Response:
+        # O valor escolhido fica no add-on: não vai ao site PT2VHF nem para o log.
+        if not self._support_request_ok(request):
+            raise web.HTTPForbidden()
+        from .support_ui import MESSAGE_UNAVAILABLE
+        i18n.set_lang(self.lang(request))
+        try:
+            payload = await request.json()
+            if not isinstance(payload, dict):
+                raise ValueError
+        except ValueError:
+            return web.json_response({"success": False, "error": tr("Valor inválido.")}, status=400)
+        try:
+            out = await asyncio.to_thread(lambda: self.support_api().pix(payload.get("amount")))
+        except ValueError as err:
+            known = str(err) if str(err) in ("Valor inválido.", "Valor fora da faixa permitida.",
+                                              MESSAGE_UNAVAILABLE) else "Valor inválido."
+            return web.json_response({"success": False, "error": tr(known)}, status=400)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("PT2VHF Support: Pix não gerado (%s)", type(err).__name__)
+            return web.json_response({"success": False, "error": tr(MESSAGE_UNAVAILABLE)}, status=400)
+        return web.json_response(out)
+
 
 def _simple_page(message: str, refresh: bool = False, button: bool = False) -> str:
     script = ("<script>setInterval(async()=>{const r=await fetch('status');const s=await r.json();"
@@ -195,12 +247,19 @@ def _simple_page(message: str, refresh: bool = False, button: bool = False) -> s
             f'</head><body><div><h1>🛡️ Guardian</h1><p>{message}</p>{btn}</div>{script}</body></html>')
 
 
-async def serve(opts: dict[str, Any], port: int) -> None:
-    app_state = GuardianApp(opts)
+def build_app(app_state: GuardianApp) -> web.Application:
     app = web.Application(middlewares=[app_state.only_ingress])
     app.add_routes([web.get("/", app_state.index), web.post("/scan", app_state.trigger_scan),
                     web.get("/status", app_state.status), web.get("/download/zip", app_state.download_zip),
-                    web.get("/download/{fmt}", app_state.download), web.post("/action/{id}", app_state.run_action)])
+                    web.get("/download/{fmt}", app_state.download), web.post("/action/{id}", app_state.run_action),
+                    web.get("/support/status", app_state.support_status),
+                    web.post("/support/pix", app_state.support_pix)])
+    return app
+
+
+async def serve(opts: dict[str, Any], port: int) -> None:
+    app_state = GuardianApp(opts)
+    app = build_app(app_state)
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", port).start()
